@@ -10,6 +10,7 @@ import {
 } from './bosses.js'
 import WarMap, { useWarStatus } from './WarMap.jsx'
 import MaterialsMap from './MaterialsMap.jsx'
+import CraftCalculator from './CraftCalculator.jsx'
 import { EmberBackground, JUST_SPAWNED_MS, RollingText } from './anim.jsx'
 import Audr from './Audr.jsx'
 import { audrWindow } from './audrWindow.js'
@@ -817,6 +818,7 @@ function CraftingView() {
 
   return (
     <div className="crafting">
+      <CraftCalculator />
       <MaterialsMap />
       {CRAFTING_GROUPS.map((group) => (
         <section key={group.id} className="crafting-group">

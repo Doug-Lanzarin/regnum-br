@@ -27,7 +27,7 @@ Os horários estão no fuso de Brasília (UTC-3) e ficam definidos em `src/bosse
 - Jóias → Épicos: joias de Daen Rha, Evendim e Thorkul, dados em `src/epicJewels.js`
 - Jóias → Algaros (Gold): joias compradas com gold, dados em `src/algarosJewels.js`
 - Jóias → Halloween: amuletos de Vare Eidahan, dados em `src/halloweenJewels.js`
-- Calculadora de materiais na aba Crafting (do material atual até Xymerald, em materiais brutos), lógica em `src/craftCalc.js`
+- Calculadora de materiais na aba Crafting (escolhe o tipo e o material atual da armadura e soma os materiais brutos até Xymerald), lógica em `src/craftCalc.js`
 - Aba Crafting com as receitas (dados em `src/crafting.js`): ao tocar numa receita, abre a probabilidade de êxito, o tempo para craftar e os materiais necessários
 - Contador de reset do Xymerald na aba Início (a cada 23 horas, mesma regra do Regnum Warlords, horário de Brasília)
 - Mapa de guerra na aba Início (servidor Ra), com dados lidos direto do site oficial championsofregnum.com pela função `api/wz.js` e atualizados a cada minuto

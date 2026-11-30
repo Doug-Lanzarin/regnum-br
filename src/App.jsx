@@ -275,6 +275,7 @@ const parseHash = () => {
     itemSection: itemObj?.id ?? null,
     itemTopic: itemTopic?.id ?? null,
     itemGroup: itemGroup?.id ?? null,
+    craftPage: tab === 'crafting' && sub === 'calculadora' ? 'calculadora' : null,
   }
 }
 
@@ -285,7 +286,7 @@ function useHashTab() {
     const onHash = () => {
       const next = parseHash()
       setRoute((prev) => {
-        if (next.tab !== prev.tab || next.itemSection !== prev.itemSection) window.scrollTo({ top: 0 })
+        if (next.tab !== prev.tab || next.itemSection !== prev.itemSection || next.craftPage !== prev.craftPage) window.scrollTo({ top: 0 })
         return next
       })
     }
@@ -294,6 +295,7 @@ function useHashTab() {
   }, [])
   const goTo = (id) => {
     if (id === 'items' && route.tab === 'items' && route.itemSection) window.location.hash = 'items'
+    else if (id === 'crafting' && route.craftPage) window.location.hash = 'crafting'
     else if (id === route.tab) window.scrollTo({ top: 0, behavior: 'smooth' })
     else window.location.hash = id
   }
@@ -806,6 +808,22 @@ function ItemsView({ section, topic, group }) {
   )
 }
 
+/** Tela própria da calculadora de materiais */
+function CalculatorPage() {
+  return (
+    <section className="item-page">
+      <a className="nav-back" href="#crafting">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 6-6 6 6 6" />
+        </svg>
+        Crafting
+      </a>
+      <h1 className="item-page-title">Calculadora de materiais</h1>
+      <CraftCalculator />
+    </section>
+  )
+}
+
 function CraftingView() {
   const [openIds, setOpenIds] = useState(() => new Set())
   const toggle = (id) =>
@@ -818,7 +836,19 @@ function CraftingView() {
 
   return (
     <div className="crafting">
-      <CraftCalculator />
+      <a className="calc-link" href="#crafting/calculadora">
+        <span className="calc-toggle-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="3" width="14" height="18" rx="2.5" />
+            <path d="M8.5 7h7M8.5 11h1M12 11h1M8.5 14.5h1M12 14.5h1M15.5 11v7M8.5 18h1M12 18h1" />
+          </svg>
+        </span>
+        <span className="calc-toggle-text">
+          <strong>Calculadora de materiais</strong>
+          <span>Quanto falta para chegar a Xymerald</span>
+        </span>
+        {navChevron}
+      </a>
       <MaterialsMap />
       {CRAFTING_GROUPS.map((group) => (
         <section key={group.id} className="crafting-group">
@@ -1094,7 +1124,7 @@ export default function App() {
           </>
         )}
 
-        {tab === 'crafting' && <CraftingView />}
+        {tab === 'crafting' && (route.craftPage === 'calculadora' ? <CalculatorPage /> : <CraftingView />)}
 
         {tab === 'audr' && audrOpen && <Audr />}
 

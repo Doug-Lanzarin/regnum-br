@@ -47,6 +47,8 @@ export function calculate(chainId, from, pieces, withFailures) {
   const raw = new Map()
   const crafts = new Map()
   const factor = (r) => (withFailures ? 100 / r.chance : 1)
+  let craftTime = 0
+  let upgradeTime = 0
 
   const need = (name, qty) => {
     const recipe = BASE[name]
@@ -56,6 +58,7 @@ export function calculate(chainId, from, pieces, withFailures) {
     }
     const times = qty * factor(recipe)
     crafts.set(name, (crafts.get(name) ?? 0) + times)
+    craftTime += times * recipe.time
     for (const m of recipe.materials) need(m.name, m.qty * times)
   }
 
@@ -63,7 +66,8 @@ export function calculate(chainId, from, pieces, withFailures) {
     const r = UPGRADES[id]
     const times = pieces * factor(r)
     for (const m of r.materials) need(m.name, m.qty * times)
-    return { id, name: r.name, chance: r.chance, times }
+    upgradeTime += times * r.time
+    return { id, name: r.name, chance: r.chance, times, time: r.time }
   })
 
   const list = (map) =>
@@ -71,5 +75,18 @@ export function calculate(chainId, from, pieces, withFailures) {
       .map(([name, qty]) => ({ name, qty: Math.ceil(qty - 1e-9), icon: ICONS[name] }))
       .sort((a, b) => b.qty - a.qty)
 
-  return { steps, raw: list(raw), crafts: list(crafts) }
+  return {
+    steps,
+    raw: list(raw),
+    crafts: list(crafts),
+    time: { total: Math.round(craftTime + upgradeTime), crafts: Math.round(craftTime), upgrades: Math.round(upgradeTime) },
+  }
+}
+
+/** 93780 → "1d 2h 3min" */
+export function formatTotalTime(sec) {
+  const d = Math.floor(sec / 86400)
+  const h = Math.floor((sec % 86400) / 3600)
+  const m = Math.round((sec % 3600) / 60)
+  return [d && `${d}d`, h && `${h}h`, (m || (!d && !h)) && `${m}min`].filter(Boolean).join(' ')
 }

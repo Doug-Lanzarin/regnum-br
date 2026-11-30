@@ -3254,3 +3254,49 @@ button {
   line-height: 1.5;
   color: var(--muted);
 }
+
+.calc-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+}
+
+.calc-time-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calc-time-main strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-strong);
+}
+
+.calc-time dl {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+
+.calc-time dt {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.calc-time dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}

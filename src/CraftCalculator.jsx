@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CHAINS, calculate } from './craftCalc.js'
+import { CHAINS, calculate, formatTotalTime } from './craftCalc.js'
 
 const fmt = (n) => n.toLocaleString('pt-BR')
 
@@ -105,6 +105,23 @@ export default function CraftCalculator() {
                   {i < arr.length - 1 && <b aria-hidden="true">›</b>}
                 </span>
               ))}
+            </div>
+
+            <div className="calc-time">
+              <div className="calc-time-main">
+                <span className="calc-label">Tempo total de crafting</span>
+                <strong>{formatTotalTime(result.time.total)}</strong>
+              </div>
+              <dl>
+                <div>
+                  <dt>Aprimoramentos</dt>
+                  <dd>{formatTotalTime(result.time.upgrades)}</dd>
+                </div>
+                <div>
+                  <dt>Itens intermediários</dt>
+                  <dd>{formatTotalTime(result.time.crafts)}</dd>
+                </div>
+              </dl>
             </div>
 
             <div className="calc-result">

@@ -19,6 +19,17 @@ const FILTERS = [
 ]
 
 const PAGE = 20
+
+/** agrupa eventos (já do mais novo para o mais antigo) por dia */
+function groupByDay(list, now) {
+  const map = new Map()
+  for (const e of list) {
+    const k = dayLabel(eventTime(e), now)
+    if (!map.has(k)) map.set(k, [])
+    map.get(k).push(e)
+  }
+  return [...map.entries()]
+}
 const MAX = 100
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', {
@@ -52,7 +63,56 @@ function iconOf(e) {
   return '•'
 }
 
+const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const dayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })
+
+/** "Hoje", "Ontem" ou "terça-feira, 01/12" */
+function dayLabel(ms, now) {
+  const start = (x) => new Date(new Date(x).toDateString()).getTime()
+  const diff = Math.round((start(now) - start(ms)) / 86400000)
+  if (diff === 0) return 'Hoje'
+  if (diff === 1) return 'Ontem'
+  const s = dayFmt.format(new Date(ms))
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** tira emojis e prefixos repetidos do começo (o ícone já aparece ao lado) */
+const cleanMessage = (msg = '') =>
+  msg
+    .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')
+    .replace(/^INVASÃO:\s*/i, '')
+    .trim()
+
+/** pinta os nomes dos reinos com a cor de cada um */
+function Message({ text }) {
+  const parts = text.split(/(Alsius|Ignis|Syrtis)/g)
+  return parts.map((p, i) =>
+    REALM[p.toLowerCase()] ? (
+      <b key={i} style={{ color: REALM[p.toLowerCase()].color }}>
+        {p}
+      </b>
+    ) : (
+      p
+    ),
+  )
+}
+
+const TYPE_LABEL = {
+  fort: (e) => (e.invasion ? 'Invasão' : e.action === 'recovered' ? 'Forte recuperado' : 'Forte capturado'),
+  gem: (e) => (e.action === 'recovered' ? 'Gema recuperada' : 'Gema roubada'),
+  relic: (e) => (e.action === 'altar' ? 'Relíquia no altar' : 'Relíquia em trânsito'),
+  wish: () => 'Desejo do dragão',
+  source: (e) => (e.action === 'recovered' ? 'Fonte normalizada' : 'Fonte fora do ar'),
+}
+
 const eventTime = (e) => (e.at ? Date.parse(e.at) : (e.date ?? 0) * 1000)
+
+const METRICS = [
+  { id: 'forts', label: 'Fortes', icon: '🏰', get: (d) => d.forts?.captured },
+  { id: 'inv', label: 'Invasões', icon: '⚠️', get: (d) => d.invasions?.count },
+  { id: 'gems', label: 'Gemas', icon: '💎', get: (d) => d.gems?.stolen?.count },
+  { id: 'wish', label: 'Desejos', icon: '🐉', get: (d) => d.wishes?.count },
+]
 
 function Summary24h({ stats }) {
   const p = stats?.periods?.['24h']
@@ -60,35 +120,35 @@ function Summary24h({ stats }) {
   return (
     <div className="lwl-summary">
       <span className="lwl-label">Últimas 24 h</span>
-      <div className="lwl-summary-grid">
-        {REALMS.map((r) => {
-          const d = p[r]
-          if (!d) return null
-          return (
-            <div key={r} className="lwl-realm" style={{ '--realm-color': REALM[r].color }}>
-              <strong>{REALM[r].label}</strong>
-              <dl>
-                <div>
-                  <dt>🏰 Fortes</dt>
-                  <dd>{d.forts?.captured ?? 0}</dd>
-                </div>
-                <div>
-                  <dt>⚠️ Invasões</dt>
-                  <dd>{d.invasions?.count ?? 0}</dd>
-                </div>
-                <div>
-                  <dt>💎 Gemas</dt>
-                  <dd>{d.gems?.stolen?.count ?? 0}</dd>
-                </div>
-                <div>
-                  <dt>🐉 Desejos</dt>
-                  <dd>{d.wishes?.count ?? 0}</dd>
-                </div>
-              </dl>
-            </div>
-          )
-        })}
-      </div>
+      <table className="lwl-table">
+        <thead>
+          <tr>
+            <th aria-label="Indicador" />
+            {REALMS.map((r) => (
+              <th key={r} style={{ color: REALM[r].color }}>
+                {REALM[r].label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {METRICS.map((m) => (
+            <tr key={m.id}>
+              <th scope="row">
+                <span aria-hidden="true">{m.icon}</span> {m.label}
+              </th>
+              {REALMS.map((r) => {
+                const v = p[r] ? (m.get(p[r]) ?? 0) : 0
+                return (
+                  <td key={r} className={v ? '' : 'zero'}>
+                    {v}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -145,29 +205,42 @@ export default function LocalWarLog({ now }) {
       {events.length === 0 ? (
         <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
       ) : (
-        <ul className="lwl-list">
-          {shown.map((e, i) => {
-            const t = eventTime(e)
-            const realm = REALM[e.owner] ?? REALM[e.location]
-            return (
-              <li
-                key={e.id ?? `${t}-${i}`}
-                className={`lwl-item ${e.invasion ? 'invasion' : ''} ${e.type === 'source' ? 'source' : ''}`}
-                style={{ '--realm-color': realm?.color ?? 'var(--muted)' }}
-              >
-                <span className="lwl-icon" aria-hidden="true">
-                  {iconOf(e)}
-                </span>
-                <div className="lwl-text">
-                  <span className="lwl-msg">{e.message}</span>
-                  <span className="lwl-time">
-                    {formatWhen(t)} · {ago(now - t)}
-                  </span>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <div className="lwl-days">
+          {groupByDay(shown, now).map(([day, list]) => (
+            <div key={day} className="lwl-day">
+              <h4 className="lwl-day-title">{day}</h4>
+              <ul className="lwl-list">
+                {list.map((e, i) => {
+                  const t = eventTime(e)
+                  const realm = REALM[e.owner] ?? REALM[e.location]
+                  const label = TYPE_LABEL[e.type]?.(e)
+                  return (
+                    <li
+                      key={e.id ?? `${t}-${i}`}
+                      className={`lwl-item ${e.invasion ? 'invasion' : ''} ${e.type === 'source' ? 'source' : ''}`}
+                      style={{ '--realm-color': realm?.color ?? 'var(--muted)' }}
+                    >
+                      <span className="lwl-icon" aria-hidden="true">
+                        {iconOf(e)}
+                      </span>
+                      <div className="lwl-text">
+                        <span className="lwl-meta">
+                          {label && <span className="lwl-type">{label}</span>}
+                          <time dateTime={new Date(t).toISOString()} title={formatWhen(t)}>
+                            {timeFmt.format(new Date(t))} · {ago(now - t)}
+                          </time>
+                        </span>
+                        <span className="lwl-msg">
+                          <Message text={cleanMessage(e.message)} />
+                        </span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
 
       {events.length > PAGE && (

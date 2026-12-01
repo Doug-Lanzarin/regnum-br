@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocalMonitor } from "../hooks/useLocalMonitor.js";
+import BalanceCard from "./BalanceCard.jsx";
 
 // mesmas cores de reino usadas no resto do site (mapa de guerra e épicos)
 const REALM = {
@@ -260,99 +261,102 @@ export default function LocalWarLog({ now }) {
     ? Date.parse(status.generatedAt)
     : (status.generated ?? 0) * 1000;
   // o enviador manda ao menos um sinal de vida a cada 5 min; sem nada há 7 min = PC/monitor desligado
-  const fresh = now - generated < 7 * 60_000
+  const fresh = now - generated < 7 * 60_000;
   const shown = expanded ? events : events.slice(0, PAGE);
 
   return (
-    <section className="panel lwl">
-      <div className="lwl-head">
-        <h3 className="lwl-title">Logs da guerra</h3>
-        <span className={`lwl-live ${fresh ? '' : 'off'}`}>
-          <span className="lwl-dot" /> {fresh ? 'ao vivo' : 'monitor offline'}
-          {monitor.via === 'local' ? ' · local' : ''}
-        </span>
-      </div>
-      <p className="lwl-sub">
-        Atualizado {ago(now - generated)}
-        {status.source?.ok === false && (
-          <span className="lwl-warn"> · fonte oficial fora do ar</span>
-        )}
-      </p>
+    <>
+      <BalanceCard monitor={monitor} now={now} />
+      <section className="panel lwl">
+        <div className="lwl-head">
+          <h3 className="lwl-title">Logs da guerra</h3>
+          <span className={`lwl-live ${fresh ? "" : "off"}`}>
+            <span className="lwl-dot" /> {fresh ? "ao vivo" : "monitor offline"}
+            {monitor.via === "local" ? " · local" : ""}
+          </span>
+        </div>
+        <p className="lwl-sub">
+          Atualizado {ago(now - generated)}
+          {status.source?.ok === false && (
+            <span className="lwl-warn"> · fonte oficial fora do ar</span>
+          )}
+        </p>
 
-      <Summary24h stats={stats} owners={owners} />
+        <Summary24h stats={stats} owners={owners} />
 
-      <div className="lwl-filters" role="group" aria-label="Filtrar eventos">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`lwl-chip ${f.id === filter ? "on" : ""}`}
-            aria-pressed={f.id === filter}
-            onClick={() => {
-              setFilter(f.id);
-              setExpanded(false);
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {events.length === 0 ? (
-        <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
-      ) : (
-        <div className="lwl-days">
-          {groupByDay(shown, now).map(([day, list]) => (
-            <div key={day} className="lwl-day">
-              <h4 className="lwl-day-title">{day}</h4>
-              <ul className="lwl-list">
-                {list.map((e, i) => {
-                  const t = eventTime(e);
-                  const realm = REALM[e.owner] ?? REALM[e.location];
-                  const label = TYPE_LABEL[e.type]?.(e);
-                  return (
-                    <li
-                      key={e.id ?? `${t}-${i}`}
-                      className={`lwl-item ${e.invasion ? "invasion" : ""} ${e.type === "source" ? "source" : ""}`}
-                      style={{
-                        "--realm-color": realm?.color ?? "var(--muted)",
-                      }}
-                    >
-                      <span className="lwl-icon" aria-hidden="true">
-                        {iconOf(e)}
-                      </span>
-                      <div className="lwl-text">
-                        <span className="lwl-meta">
-                          {label && <span className="lwl-type">{label}</span>}
-                          <time
-                            dateTime={new Date(t).toISOString()}
-                            title={formatWhen(t)}
-                          >
-                            {timeFmt.format(new Date(t))} · {ago(now - t)}
-                          </time>
-                        </span>
-                        <span className="lwl-msg">
-                          <Message text={cleanMessage(e.message)} />
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+        <div className="lwl-filters" role="group" aria-label="Filtrar eventos">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`lwl-chip ${f.id === filter ? "on" : ""}`}
+              aria-pressed={f.id === filter}
+              onClick={() => {
+                setFilter(f.id);
+                setExpanded(false);
+              }}
+            >
+              {f.label}
+            </button>
           ))}
         </div>
-      )}
 
-      {events.length > PAGE && (
-        <button
-          type="button"
-          className="panel-link"
-          onClick={() => setExpanded((v) => !v)}
-        >
-          {expanded ? "Ver menos" : `Ver mais (${events.length - PAGE})`}
-        </button>
-      )}
-    </section>
+        {events.length === 0 ? (
+          <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
+        ) : (
+          <div className="lwl-days">
+            {groupByDay(shown, now).map(([day, list]) => (
+              <div key={day} className="lwl-day">
+                <h4 className="lwl-day-title">{day}</h4>
+                <ul className="lwl-list">
+                  {list.map((e, i) => {
+                    const t = eventTime(e);
+                    const realm = REALM[e.owner] ?? REALM[e.location];
+                    const label = TYPE_LABEL[e.type]?.(e);
+                    return (
+                      <li
+                        key={e.id ?? `${t}-${i}`}
+                        className={`lwl-item ${e.invasion ? "invasion" : ""} ${e.type === "source" ? "source" : ""}`}
+                        style={{
+                          "--realm-color": realm?.color ?? "var(--muted)",
+                        }}
+                      >
+                        <span className="lwl-icon" aria-hidden="true">
+                          {iconOf(e)}
+                        </span>
+                        <div className="lwl-text">
+                          <span className="lwl-meta">
+                            {label && <span className="lwl-type">{label}</span>}
+                            <time
+                              dateTime={new Date(t).toISOString()}
+                              title={formatWhen(t)}
+                            >
+                              {timeFmt.format(new Date(t))} · {ago(now - t)}
+                            </time>
+                          </span>
+                          <span className="lwl-msg">
+                            <Message text={cleanMessage(e.message)} />
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {events.length > PAGE && (
+          <button
+            type="button"
+            className="panel-link"
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? "Ver menos" : `Ver mais (${events.length - PAGE})`}
+          </button>
+        )}
+      </section>
+    </>
   );
 }

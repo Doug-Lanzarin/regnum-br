@@ -3634,3 +3634,99 @@ button {
   background: #8b95a7;
   animation: none;
 }
+
+/* Balanço */
+.bal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bal-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 12px 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line-soft);
+  border-top: 2px solid var(--realm-color);
+  text-align: center;
+  min-width: 0;
+}
+
+.bal-realm {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--realm-color);
+}
+
+.bal-tier {
+  font-family: var(--display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bal-tier.t0 {
+  color: var(--muted);
+}
+
+.bal-detail {
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+
+.bal-detail.warn {
+  color: #f5b26b;
+}
+
+.bal-next {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.bal-next b {
+  color: var(--ink);
+}
+
+.bal-next small {
+  display: block;
+  font-size: 0.66rem;
+  opacity: 0.85;
+}
+
+.bal-wishes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.bal-wishes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.bal-wishes b {
+  color: var(--realm-color);
+}
+
+.bal-when {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--realm-color);
+  min-width: 82px;
+}

@@ -66,10 +66,12 @@ export function useLocalMonitor() {
         const stats = status ? await getJson(`${LOCAL_MONITOR_URL}/api/ra/stats.json`) : null
         if (status) next = { status, stats, via: 'local' }
       }
+      // o site guarda os desejos do dragão dos últimos dias (para o Balanço)
+      const site = await getJson(`./api/warlog?t=${Math.floor(Date.now() / POLL_MS)}`, false)
+      if (next && site?.wishes) next.wishes = site.wishes
       if (!next) {
         // cópia enviada pelo monitor ao site: funciona em qualquer aparelho
-        const data = await getJson(`./api/warlog?t=${Math.floor(Date.now() / POLL_MS)}`, false)
-        if (data?.status) next = { status: data.status, stats: data.stats ?? null, via: 'site' }
+        if (site?.status) next = { status: site.status, stats: site.stats ?? null, wishes: site.wishes ?? [], via: 'site' }
       }
       if (alive) setState((prev) => next ?? (prev?.via === 'site' ? prev : null))
     }

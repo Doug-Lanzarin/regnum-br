@@ -5,6 +5,7 @@
 // Banco: o mesmo Upstash Redis do Audr. Sem Upstash (rodando local), usa memória.
 
 import { timingSafeEqual } from 'node:crypto'
+import { mergeWishes, wishesFromEvents, WINDOW_MS } from '../src/balance.js'
 
 const KEY = 'warlog:ra'
 const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa RECUSADA (sem a chave)
@@ -105,7 +106,21 @@ export default async function handler(req, res) {
         await noteAttempt(`formato inesperado (400): chaves recebidas ${Object.keys(body ?? {}).join(',') || 'nenhuma'}; status.eventsLog ${Array.isArray(status?.eventsLog) ? 'ok' : 'ausente'}`)
         return send(400, { error: 'Envie { status, stats } do monitor.' })
       }
+      // Desejos do dragão ficam guardados por 11 dias (o log só cobre algumas horas),
+      // para o cálculo do Balanço, que usa os últimos 10 dias
+      const previous = persistent ? await redis(['GET', KEY]) : memory
+      let oldWishes = []
+      try {
+        oldWishes = previous ? (JSON.parse(previous).wishes ?? []) : []
+      } catch {
+        /* valor antigo ilegível: recomeça */
+      }
+      const keepFrom = Date.now() - WINDOW_MS - 24 * 3600 * 1000
+      const wishes = mergeWishes(oldWishes, wishesFromEvents(status.eventsLog))
+        .filter((w) => w.at >= keepFrom)
+        .slice(0, 200)
       const value = JSON.stringify({
+        wishes,
         status: { ...status, eventsLog: status.eventsLog.slice(0, MAX_EVENTS) },
         stats: body.stats && typeof body.stats === 'object' ? body.stats : null,
         receivedAt: new Date().toISOString(),

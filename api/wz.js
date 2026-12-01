@@ -4,6 +4,11 @@
 // cabeçalho CORS), por isso a leitura acontece aqui no servidor.
 // A imagem do mapa (gen_map.jpg) é carregada direto do site oficial.
 
+import { readWarlog } from './warlog.js'
+
+// Dados do monitor do dono do site valem enquanto ele estiver ligado (sinal de vida a cada 5 min)
+const MONITOR_FRESH_MS = 7 * 60_000
+
 const OFFICIAL_URL = 'https://www.championsofregnum.com/index.php?l=1&sec=3'
 const WORLDS = ['ra']
 const REALMS = ['Alsius', 'Ignis', 'Syrtis']
@@ -60,6 +65,55 @@ export function parseWarStatus(html) {
   return { realms, updated: parseUpdated(html) }
 }
 
+/** Converte o estado do monitor (wstatus.json) para o mesmo formato do parser da página oficial */
+export function fromMonitor(status) {
+  const cap = (r) => realmName(r)
+  const forts = Array.isArray(status?.forts) ? status.forts : []
+  const gems = Array.isArray(status?.gems) ? status.gems : []
+  const relics = Array.isArray(status?.relics) ? status.relics : []
+  const realms = REALMS.map((realm) => {
+    const key = realm.toLowerCase()
+    return {
+      realm,
+      gems: gems
+        .filter((g) => g.holder === key)
+        .sort((a, b) => a.slot - b.slot)
+        .slice(0, 6)
+        .map((g) => (g.realm ? cap(g.realm) : null)),
+      // relíquias fora do altar estão em trânsito e não aparecem em nenhum reino (igual ao site oficial)
+      relics: relics
+        .filter((r) => r.realm === key && r.status === 'altar')
+        .map((r) => ({ name: r.name, location: r.name })),
+      forts: forts
+        .filter((f) => f.home === key)
+        .map((f) => ({
+          number: f.id ?? null,
+          name: f.name,
+          kind: f.type ?? 'fort',
+          home: realm,
+          owner: cap(f.owner) ?? realm,
+          captured: Boolean(f.captured),
+        })),
+    }
+  }).filter((r) => r.forts.length)
+  const updated = Date.parse(status?.source?.updatedAt ?? '') || null
+  return { realms, updated }
+}
+
+async function fromMonitorIfFresh() {
+  try {
+    const saved = await readWarlog()
+    const status = saved?.status
+    if (!status || status.source?.ok === false) return null
+    const generated = Date.parse(status.generatedAt ?? '') || (status.generated ?? 0) * 1000
+    if (Date.now() - generated > MONITOR_FRESH_MS) return null
+    const data = fromMonitor(status)
+    return data.realms.length === 3 ? data : null
+  } catch {
+    return null
+  }
+}
+
 export default async function handler(req, res) {
   const send = (status, body, cache) => {
     res.statusCode = status
@@ -73,6 +127,12 @@ export default async function handler(req, res) {
   const world = new URL(req.url, 'http://localhost').searchParams.get('world')
   const w = WORLDS.includes(world) ? world : 'ra'
 
+  // 1º: o monitor (sem acessar o site oficial); 2º: a página oficial, se o monitor estiver desligado
+  if (w === 'ra') {
+    const data = await fromMonitorIfFresh()
+    if (data) return send(200, { world: w, source: 'monitor', ...data }, 'public, max-age=0, s-maxage=30')
+  }
+
   try {
     const upstream = await fetch(`${OFFICIAL_URL}&world=${w}`, {
       signal: AbortSignal.timeout(8000),
@@ -81,7 +141,7 @@ export default async function handler(req, res) {
     if (!upstream.ok) throw new Error(`site oficial respondeu ${upstream.status}`)
     const data = parseWarStatus(await upstream.text())
     if (data.realms.length === 0) throw new Error('nenhum reino encontrado na página')
-    send(200, { world: w, ...data }, 'public, max-age=0, s-maxage=30')
+    send(200, { world: w, source: 'oficial', ...data }, 'public, max-age=0, s-maxage=30')
   } catch (err) {
     console.error('wz:', err)
     send(502, { error: 'Site oficial indisponível no momento.' }, 'no-store')

@@ -65,6 +65,12 @@ async function readBody(req) {
   return JSON.parse(raw || '{}')
 }
 
+/** Último estado salvo do monitor (usado também pelo /api/wz) */
+export async function readWarlog() {
+  const raw = persistent ? await redis(['GET', KEY]) : memory
+  return raw ? JSON.parse(raw) : null
+}
+
 export default async function handler(req, res) {
   const send = (code, body, cache = 'no-store') => {
     res.statusCode = code

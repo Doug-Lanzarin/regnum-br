@@ -49,3 +49,15 @@ A marcação da aba Audr fica num banco **Upstash Redis** conectado ao projeto p
 (Storage → Upstash → Redis → Connect ao `regnum-br`). A função `api/audr.js` lê as variáveis
 `*_REST_API_URL` e `*_REST_API_TOKEN` criadas pela integração (qualquer prefixo, ex.: `KV_`).
 Para conferir, abra `/api/audr` no site: deve aparecer `"persistent":true`.
+
+## Logs da guerra (monitor local)
+
+No fim da aba Início, o card "Logs da guerra" lê um monitor que roda no seu PC
+(`LOCAL_MONITOR_URL = 'http://127.0.0.1:3030'`, em `src/hooks/useLocalMonitor.js`).
+Código em `src/components/LocalWarLog.jsx`.
+
+- Só consulta o monitor no navegador onde ele foi **ativado**: abra uma vez
+  `https://regnum-br.vercel.app/?monitor=1` (desativa com `?monitor=0`). Em `localhost` fica sempre ativo.
+  Assim os outros visitantes não recebem o pedido de permissão de "rede local" do Chrome.
+- Se o monitor não responder em 2 s, o card simplesmente não aparece.
+- Atualiza a cada 30 s com a página visível.

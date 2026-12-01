@@ -3300,3 +3300,212 @@ button {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* ---------- Logs da guerra (monitor local) ---------- */
+.lwl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.lwl-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.lwl-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(111, 214, 127, 0.35);
+  background: rgba(111, 214, 127, 0.1);
+  color: #8fe39b;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.lwl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6fd67f;
+  animation: live 2s ease-in-out infinite;
+}
+
+.lwl-sub {
+  margin: 4px 0 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.lwl-warn {
+  color: #ff8a7a;
+}
+
+.lwl-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lwl-summary {
+  margin-bottom: 14px;
+}
+
+.lwl-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.lwl-realm {
+  padding: 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--realm-color) 8%, var(--surface-alt));
+  border: 1px solid color-mix(in srgb, var(--realm-color) 30%, var(--line));
+}
+
+.lwl-realm strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--realm-color);
+}
+
+.lwl-realm dl {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+
+.lwl-realm dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.lwl-realm dt {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.lwl-realm dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lwl-filters {
+  display: flex;
+  gap: 6px;
+  margin: 0 -4px 12px;
+  padding: 2px 4px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lwl-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.lwl-chip {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lwl-chip.on {
+  color: var(--accent-strong);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.lwl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lwl-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border-left: 3px solid var(--realm-color);
+}
+
+.lwl-item.invasion {
+  background: color-mix(in srgb, #ff6b5c 12%, var(--surface-alt));
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 92, 0.35);
+}
+
+.lwl-item.source {
+  border-left-color: var(--muted);
+}
+
+.lwl-icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--realm-color) 16%, transparent);
+  font-size: 0.9rem;
+}
+
+.lwl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lwl-msg {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.lwl-time {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.lwl-empty {
+  margin: 4px 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+@media (max-width: 420px) {
+  .lwl-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -11,6 +11,7 @@ import {
 import WarMap, { useWarStatus } from './WarMap.jsx'
 import MaterialsMap from './MaterialsMap.jsx'
 import CraftCalculator from './CraftCalculator.jsx'
+import LocalWarLog from './components/LocalWarLog.jsx'
 import { EmberBackground, JUST_SPAWNED_MS, RollingText } from './anim.jsx'
 import Audr from './Audr.jsx'
 import { audrWindow } from './audrWindow.js'
@@ -1060,6 +1061,8 @@ function HomeView({ rows, now, onOpenEpics, war }) {
           Ver todos os épicos ›
         </button>
       </section>
+
+      <LocalWarLog now={now} />
     </>
   )
 }

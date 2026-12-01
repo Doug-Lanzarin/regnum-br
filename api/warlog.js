@@ -7,6 +7,7 @@
 import { timingSafeEqual } from 'node:crypto'
 
 const KEY = 'warlog:ra'
+const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa de envio (sem a chave)
 const TTL_S = 7 * 24 * 3600
 const MAX_EVENTS = 150
 const MAX_BYTES = 900_000
@@ -20,6 +21,7 @@ const REDIS_URL = findEnv('_REST_API_URL', 'UPSTASH_REDIS_REST_URL')
 const REDIS_TOKEN = findEnv('_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN')
 const persistent = Boolean(REDIS_URL && REDIS_TOKEN)
 let memory = null
+let memoryAttempt = null
 
 async function redis(command) {
   const res = await fetch(REDIS_URL, {
@@ -39,6 +41,16 @@ function authorized(req) {
   const a = Buffer.from(got)
   const b = Buffer.from(expected)
   return a.length === b.length && timingSafeEqual(a, b)
+}
+
+async function noteAttempt(result) {
+  const value = JSON.stringify({ at: new Date().toISOString(), result })
+  try {
+    if (persistent) await redis(['SET', ATTEMPT_KEY, value, 'EX', String(TTL_S)])
+    else memoryAttempt = value
+  } catch {
+    /* diagnóstico não pode derrubar o envio */
+  }
 }
 
 async function readBody(req) {
@@ -62,16 +74,35 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET' || !req.method) {
+      const diag = new URL(req.url ?? '/', 'http://x').searchParams.has('diag')
+      if (diag) {
+        const attempt = persistent ? await redis(['GET', ATTEMPT_KEY]) : memoryAttempt
+        return send(200, {
+          tokenConfigured: Boolean(process.env.WARLOG_TOKEN),
+          persistent,
+          lastAttempt: attempt ? JSON.parse(attempt) : null,
+        })
+      }
       const raw = persistent ? await redis(['GET', KEY]) : memory
       // cache curto na CDN: muitos visitantes = poucas leituras no Redis
       return send(200, raw ? JSON.parse(raw) : { status: null }, 'public, s-maxage=15, stale-while-revalidate=30')
     }
 
     if (req.method === 'POST') {
-      if (!authorized(req)) return send(401, { error: 'Chave inválida.' })
-      const body = await readBody(req)
+      if (!authorized(req)) {
+        await noteAttempt(process.env.WARLOG_TOKEN ? 'chave errada (401)' : 'WARLOG_TOKEN não configurado na Vercel (401)')
+        return send(401, { error: 'Chave inválida.' })
+      }
+      let body
+      try {
+        body = await readBody(req)
+      } catch (err) {
+        await noteAttempt(`corpo inválido: ${String(err?.message ?? err).slice(0, 120)}`)
+        return send(400, { error: 'JSON inválido.' })
+      }
       const status = body?.status
       if (!status || typeof status !== 'object' || !Array.isArray(status.eventsLog)) {
+        await noteAttempt(`formato inesperado (400): chaves recebidas ${Object.keys(body ?? {}).join(',') || 'nenhuma'}; status.eventsLog ${Array.isArray(status?.eventsLog) ? 'ok' : 'ausente'}`)
         return send(400, { error: 'Envie { status, stats } do monitor.' })
       }
       const value = JSON.stringify({
@@ -79,9 +110,13 @@ export default async function handler(req, res) {
         stats: body.stats && typeof body.stats === 'object' ? body.stats : null,
         receivedAt: new Date().toISOString(),
       })
-      if (value.length > MAX_BYTES) return send(413, { error: 'Dados grandes demais.' })
+      if (value.length > MAX_BYTES) {
+        await noteAttempt(`dados grandes demais (413): ${value.length} bytes`)
+        return send(413, { error: 'Dados grandes demais.' })
+      }
       if (persistent) await redis(['SET', KEY, value, 'EX', String(TTL_S)])
       else memory = value
+      await noteAttempt(`ok (${status.eventsLog.length} eventos)`)
       return send(200, { ok: true })
     }
 

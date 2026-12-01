@@ -7,7 +7,7 @@
 import { timingSafeEqual } from 'node:crypto'
 
 const KEY = 'warlog:ra'
-const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa de envio (sem a chave)
+const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa RECUSADA (sem a chave)
 const TTL_S = 7 * 24 * 3600
 const MAX_EVENTS = 150
 const MAX_BYTES = 900_000
@@ -84,8 +84,8 @@ export default async function handler(req, res) {
         })
       }
       const raw = persistent ? await redis(['GET', KEY]) : memory
-      // cache curto na CDN: muitos visitantes = poucas leituras no Redis
-      return send(200, raw ? JSON.parse(raw) : { status: null }, 'public, s-maxage=15, stale-while-revalidate=30')
+      // cache na CDN (30 s, o mesmo ritmo do monitor): muitos visitantes = poucas leituras no Redis
+      return send(200, raw ? JSON.parse(raw) : { status: null }, 'public, s-maxage=30, stale-while-revalidate=60')
     }
 
     if (req.method === 'POST') {
@@ -116,7 +116,6 @@ export default async function handler(req, res) {
       }
       if (persistent) await redis(['SET', KEY, value, 'EX', String(TTL_S)])
       else memory = value
-      await noteAttempt(`ok (${status.eventsLog.length} eventos)`)
       return send(200, { ok: true })
     }
 

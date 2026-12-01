@@ -259,8 +259,8 @@ export default function LocalWarLog({ now }) {
   const generated = status.generatedAt
     ? Date.parse(status.generatedAt)
     : (status.generated ?? 0) * 1000;
-  // o monitor gera dados a cada ~30 s; sem novidade há 3 min = PC/monitor desligado
-  const fresh = now - generated < 3 * 60_000
+  // o enviador manda ao menos um sinal de vida a cada 5 min; sem nada há 7 min = PC/monitor desligado
+  const fresh = now - generated < 7 * 60_000
   const shown = expanded ? events : events.slice(0, PAGE);
 
   return (

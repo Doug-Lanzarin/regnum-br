@@ -73,4 +73,5 @@ qualquer celular ou computador (os dados ficam no mesmo Upstash Redis do Audr).
    `WARLOG_TOKEN=sua-chave node tools/push-warlog.mjs`
    (PowerShell: `$env:WARLOG_TOKEN="sua-chave"; node tools/push-warlog.mjs`).
 
+O script só envia quando algo muda (e um sinal de vida a cada 5 min), para economizar o Redis.
 Se o PC desligar, o card mostra os últimos dados com o selo "monitor offline".

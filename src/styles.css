@@ -3866,3 +3866,208 @@ button {
 .wz .wz-realms {
   margin-top: 12px;
 }
+
+/* Início: próximo épico + Xymerald lado a lado */
+.hd-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 13px 11px;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--realm-color) 16%, transparent), transparent 60%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--realm-color) 38%, var(--line-soft));
+  color: inherit;
+  text-decoration: none;
+  animation: card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.hd-card.xy {
+  animation-delay: 0.05s;
+}
+
+a.hd-card:hover {
+  border-color: var(--realm-color);
+}
+
+a.hd-card:active {
+  transform: scale(0.98);
+}
+
+.hd-card.soon {
+  box-shadow: 0 0 0 1px var(--realm-color), 0 0 22px color-mix(in srgb, var(--realm-color) 35%, transparent);
+}
+
+.hd-kicker {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--realm-color);
+}
+
+.hd-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hd-who img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--surface-alt);
+}
+
+.hd-who div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hd-who strong {
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hd-who span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hd-time {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hd-at {
+  font-size: 0.68rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 640px) {
+  .hd-card {
+    padding: 16px 18px 14px;
+  }
+
+  .hd-time {
+    font-size: 1.6rem;
+  }
+}
+
+/* atalho para os logs */
+.logs-link {
+  margin-top: 0;
+}
+
+.logs-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #6fd67f;
+  vertical-align: 2px;
+  animation: live 2s ease-in-out infinite;
+}
+
+.logs-dot.off {
+  background: #8b95a7;
+  animation: none;
+}
+
+.wp-sub {
+  margin-top: -4px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wp-gems {
+  gap: 4px;
+}
+
+.wp-gems .wz-gem {
+  width: 9px;
+  height: 9px;
+}
+
+@media (max-width: 360px) {
+  .hd-duo {
+    gap: 8px;
+  }
+
+  .hd-card {
+    padding: 10px 10px 9px;
+  }
+
+  .hd-who img {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .hd-who strong {
+    font-size: 0.86rem;
+  }
+
+  .hd-time {
+    font-size: 1.05rem;
+  }
+
+  .wp-grid {
+    gap: 6px;
+  }
+
+  .wp-realm {
+    padding: 10px 4px 9px;
+  }
+
+  .wp-forts strong {
+    font-size: 1.6rem;
+  }
+}
+
+.wp-gems {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 360px) {
+  .wp-gems {
+    gap: 3px;
+  }
+
+  .wp-gems .wz-gem {
+    width: 7px;
+    height: 7px;
+  }
+}

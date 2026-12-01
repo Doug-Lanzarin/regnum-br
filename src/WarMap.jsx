@@ -190,9 +190,10 @@ export default function WarMap({ world, status, monitor, now }) {
                   <strong key={held} className="wz-score-num">
                     {held}
                   </strong>
-                  <span>/{totalForts} fortes</span>
+                  <span>/{totalForts}</span>
                 </div>
-                {lost > 0 ? <span className="wp-lost">{lost} sob ataque</span> : <span className="wp-ok">reino intacto</span>}
+                <span className="wp-sub">fortes</span>
+                {lost > 0 ? <span className="wp-lost">{lost} perdido{lost > 1 ? 's' : ''}</span> : <span className="wp-ok">intacto</span>}
 
                 <span className="wz-gems wp-gems" aria-label="Gemas">
                   {(block?.gems ?? []).map((g, i) => (
@@ -201,7 +202,7 @@ export default function WarMap({ world, status, monitor, now }) {
                 </span>
 
                 <span className={`wp-relics ${transit.length ? 'moving' : ''}`}>
-                  {transit.length ? `${transit.length} relíquia${transit.length > 1 ? 's' : ''} em trânsito` : `${relicsHome} relíquias no altar`}
+                  {transit.length ? `${transit.length} relíq. em trânsito` : `${relicsHome}/3 relíquias`}
                 </span>
 
                 {bal && (
@@ -209,11 +210,12 @@ export default function WarMap({ world, status, monitor, now }) {
                     <span className="wp-bal-label">Balanço</span>
                     <span className={`wp-bal-tier t${bal.tier}`}>{bal.tier}</span>
                     <span className="wp-bal-next">
-                      {bal.wishCount} desejo{bal.wishCount === 1 ? '' : 's'}
-                      {bal.nextChange !== null && (
-                        <span title={brtWhen(bal.nextChange)}>
-                          {' · '}vira {bal.nextTier} {inDays(bal.nextChange, now)}
+                      {bal.nextChange !== null ? (
+                        <span title={`${bal.wishCount} desejos · muda ${brtWhen(bal.nextChange)} (Brasília)`}>
+                          → {bal.nextTier} {inDays(bal.nextChange, now)}
                         </span>
+                      ) : (
+                        'estável'
                       )}
                     </span>
                   </div>
@@ -288,7 +290,7 @@ export default function WarMap({ world, status, monitor, now }) {
       )}
 
       <a className="wz-source" href={`${OFFICIAL_PAGE}&world=${world}`} target="_blank" rel="noreferrer">
-        {fromMonitor ? 'Fonte: monitor Regnum BR · página oficial ›' : 'Fonte: championsofregnum.com ›'}
+        {fromMonitor ? 'Fonte: monitor Regnum BR ›' : 'Fonte: championsofregnum.com ›'}
       </a>
     </section>
   )

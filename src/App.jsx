@@ -278,6 +278,7 @@ const parseHash = () => {
     itemTopic: itemTopic?.id ?? null,
     itemGroup: itemGroup?.id ?? null,
     craftPage: tab === 'crafting' && sub === 'calculadora' ? 'calculadora' : null,
+    homePage: tab === 'inicio' && sub === 'logs' ? 'logs' : null,
   }
 }
 
@@ -288,7 +289,7 @@ function useHashTab() {
     const onHash = () => {
       const next = parseHash()
       setRoute((prev) => {
-        if (next.tab !== prev.tab || next.itemSection !== prev.itemSection || next.craftPage !== prev.craftPage) window.scrollTo({ top: 0 })
+        if (next.tab !== prev.tab || next.itemSection !== prev.itemSection || next.craftPage !== prev.craftPage || next.homePage !== prev.homePage) window.scrollTo({ top: 0 })
         return next
       })
     }
@@ -298,6 +299,7 @@ function useHashTab() {
   const goTo = (id) => {
     if (id === 'items' && route.tab === 'items' && route.itemSection) window.location.hash = 'items'
     else if (id === 'crafting' && route.craftPage) window.location.hash = 'crafting'
+    else if (id === 'inicio' && route.homePage) window.location.hash = 'inicio'
     else if (id === route.tab) window.scrollTo({ top: 0, behavior: 'smooth' })
     else window.location.hash = id
   }
@@ -994,77 +996,126 @@ function TabBar({ active, onChange, audrOpen }) {
   )
 }
 
-function XymeraldCard({ now }) {
+const logsIcon = (
+  <svg viewBox="0 0 24 24">
+    <path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+    <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+  </svg>
+)
+
+function agoShort(ms) {
+  const m = Math.max(0, Math.floor(ms / 60_000))
+  if (m < 1) return 'agora'
+  if (m < 60) return `há ${m} min`
+  const h = Math.floor(m / 60)
+  return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} d`
+}
+
+const shortWhenFmt = (timeZone) =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit' })
+const localShort = shortWhenFmt(undefined)
+const brtShort = shortWhenFmt('America/Sao_Paulo')
+const shortWhen = (fmt, ms) => {
+  const t = fmt.format(new Date(ms)).replace(/[.,]/g, '')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/** Dois cards compactos lado a lado: próximo épico e reset do Xymerald */
+function HomeTimers({ first, now }) {
   const resetAt = nextXymeraldReset(now)
+  const soon = first.cycle.remaining <= 60 * 60 * 1000
   return (
-    <section className="xy-card">
-      <div className="xy-header">
-        <img src="./xymerald.png" alt="" className="xy-icon" width="44" height="44" />
-        <div className="xy-header-text">
-          <span className="xy-name">Xymerald</span>
-          <span className="xy-sub">Xymerald ore</span>
+    <div className="hd-duo">
+      <a className={`hd-card ${soon ? 'soon' : ''}`} href="#epicos" style={{ '--realm-color': first.boss.color }}>
+        <span className="hd-kicker">Próximo épico</span>
+        <div className="hd-who">
+          <img src={first.boss.icon} alt="" width="34" height="34" />
+          <div>
+            <strong>{first.boss.name}</strong>
+            <span>{first.boss.realm}</span>
+          </div>
         </div>
-      </div>
-      <div className="xy-countdown">
-        <span className="xy-label">Reseta em</span>
-        <RollingText text={formatDuration(resetAt - now)} className="xy-value" />
-        <span className="xy-at">
-          {formatBrasilia(resetAt)}
-          <span className="xy-tz-long"> (horário de Brasília)</span>
-          <span className="xy-tz-short"> · Brasília</span>
+        <RollingText text={formatDuration(first.cycle.remaining)} className="hd-time" />
+        <span className="hd-at" title={formatDate(first.cycle.next)}>
+          {shortWhen(localShort, first.cycle.next)}
+        </span>
+      </a>
+      <div className="hd-card xy" style={{ '--realm-color': '#5ee0c1' }}>
+        <span className="hd-kicker">Reset do minério</span>
+        <div className="hd-who">
+          <img src="./xymerald.png" alt="" width="34" height="34" />
+          <div>
+            <strong>Xymerald</strong>
+            <span>minério</span>
+          </div>
+        </div>
+        <RollingText text={formatDuration(resetAt - now)} className="hd-time" />
+        <span className="hd-at" title={`${formatBrasilia(resetAt)} (horário de Brasília)`}>
+          {shortWhen(brtShort, resetAt)} · BRT
         </span>
       </div>
+    </div>
+  )
+}
+
+/** Atalho para a tela dos logs, com um resumo do que aconteceu */
+function LogsLink({ monitor, now }) {
+  if (!monitor) return null
+  const events = monitor.status?.eventsLog ?? []
+  const last = events[0]?.at ? Date.parse(events[0].at) : null
+  const dayStart = new Date(now).setHours(0, 0, 0, 0)
+  const today = events.filter((e) => Date.parse(e.at ?? 0) >= dayStart).length
+  const generated = Date.parse(monitor.status?.generatedAt ?? '') || 0
+  const live = now - generated < 7 * 60_000
+  return (
+    <a className="calc-link logs-link" href="#inicio/logs">
+      <span className="calc-toggle-icon" aria-hidden="true">
+        {logsIcon}
+      </span>
+      <span className="calc-toggle-text">
+        <strong>
+          Logs da guerra <span className={`logs-dot ${live ? '' : 'off'}`} aria-label={live ? 'ao vivo' : 'monitor offline'} />
+        </strong>
+        <span>
+          {today} {today === 1 ? 'evento' : 'eventos'} hoje
+          {last ? ` · último ${agoShort(now - last)}` : ''}
+        </span>
+      </span>
+      {navChevron}
+    </a>
+  )
+}
+
+/** Tela própria dos logs da guerra */
+function LogsPage({ monitor, now }) {
+  return (
+    <section className="item-page">
+      <a className="nav-back" href="#inicio">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 6-6 6 6 6" />
+        </svg>
+        Início
+      </a>
+      {monitor ? (
+        <LocalWarLog now={now} monitor={monitor} />
+      ) : (
+        <>
+          <h1 className="item-page-title">Logs da guerra</h1>
+          <p className="wp-note">Carregando os eventos do monitor…</p>
+        </>
+      )}
     </section>
   )
 }
 
-function HomeView({ rows, now, onOpenEpics, war }) {
-  const [first, ...others] = rows
+function HomeView({ rows, now, war, page }) {
   const monitor = useLocalMonitor()
+  if (page === 'logs') return <LogsPage monitor={monitor} now={now} />
   return (
     <>
-      <section
-        className={`home-next ${first.cycle.remaining <= 60 * 60 * 1000 ? 'bc-soon' : ''}`}
-        style={{ '--realm-color': first.boss.color }}
-      >
-        <img src={first.boss.icon} alt="" className="home-portrait" />
-        <div className="home-next-text">
-          <span className="home-kicker">
-            Próximo<span className="kicker-long"> a reaparecer</span>
-          </span>
-          <h3>{first.boss.name}</h3>
-          <span className="home-realm">{first.boss.realm}</span>
-        </div>
-        <div className="home-next-time">
-          <RollingText text={formatDuration(first.cycle.remaining)} className="home-countdown" />
-          <span className="home-when">{formatDate(first.cycle.next)}</span>
-        </div>
-      </section>
-
-      <XymeraldCard now={now} />
-
-      <section className="panel">
-        <h3 className="panel-title">Na sequência</h3>
-        <ul className="home-list">
-          {others.map(({ boss, cycle }) => (
-            <li key={boss.id} style={{ '--realm-color': boss.color }}>
-              <img src={boss.icon} alt="" className="home-thumb" loading="lazy" />
-              <div className="home-list-text">
-                <strong>{boss.name}</strong>
-                <span>{formatDate(cycle.next)}</span>
-              </div>
-              <RollingText text={formatDuration(cycle.remaining)} className="home-list-time" />
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="panel-link" onClick={onOpenEpics}>
-          Ver todos os épicos ›
-        </button>
-      </section>
-
+      <HomeTimers first={rows[0]} now={now} />
       <WarMap {...war} monitor={monitor} now={now} />
-
-      <LocalWarLog now={now} monitor={monitor} />
+      <LogsLink monitor={monitor} now={now} />
     </>
   )
 }
@@ -1109,7 +1160,7 @@ export default function App() {
         {tab === 'inicio' && <HomeView
             rows={rows}
             now={now}
-            onOpenEpics={() => goTo('epicos')}
+            page={route.homePage}
             war={{ world: WAR_WORLD, status: warStatus }}
           />}
 

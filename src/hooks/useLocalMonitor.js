@@ -26,16 +26,16 @@ function monitorEnabled() {
 }
 
 /** GET silencioso: qualquer falha (rede, CORS, permissão negada, timeout) vira null */
-async function getJson(path) {
+async function getJson(url, local = true) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), local ? TIMEOUT_MS : 8_000)
   try {
-    const res = await fetch(`${LOCAL_MONITOR_URL}${path}`, {
-      cache: 'no-store',
+    const res = await fetch(url, {
+      cache: local ? 'no-store' : 'default',
       signal: controller.signal,
       // Local Network Access do Chrome: 127.0.0.1 é "loopback" (com 'local' o Chrome bloqueia).
       // Navegadores que não conhecem a opção simplesmente a ignoram.
-      targetAddressSpace: 'loopback',
+      ...(local ? { targetAddressSpace: 'loopback' } : {}),
     })
     if (!res.ok) return null
     return await res.json()
@@ -46,20 +46,32 @@ async function getJson(path) {
   }
 }
 
-/** Consulta o monitor a cada 30 s enquanto a página está visível. null = monitor indisponível */
+/**
+ * A cada 30 s (com a página visível): tenta o monitor local, se ativado neste navegador;
+ * senão lê a cópia que o monitor envia ao site (/api/warlog). null = sem dados.
+ */
 export function useLocalMonitor() {
   const [state, setState] = useState(null)
 
   useEffect(() => {
-    if (!monitorEnabled()) return undefined
+    const useLocal = monitorEnabled()
     let alive = true
     let timer = null
 
     const load = async () => {
       if (document.hidden) return
-      const status = await getJson('/api/ra/wstatus.json')
-      const stats = status ? await getJson('/api/ra/stats.json') : null
-      if (alive) setState(status ? { status, stats } : null)
+      let next = null
+      if (useLocal) {
+        const status = await getJson(`${LOCAL_MONITOR_URL}/api/ra/wstatus.json`)
+        const stats = status ? await getJson(`${LOCAL_MONITOR_URL}/api/ra/stats.json`) : null
+        if (status) next = { status, stats, via: 'local' }
+      }
+      if (!next) {
+        // cópia enviada pelo monitor ao site: funciona em qualquer aparelho
+        const data = await getJson(`./api/warlog?t=${Math.floor(Date.now() / POLL_MS)}`, false)
+        if (data?.status) next = { status: data.status, stats: data.stats ?? null, via: 'site' }
+      }
+      if (alive) setState((prev) => next ?? (prev?.via === 'site' ? prev : null))
     }
     const schedule = () => {
       clearInterval(timer)

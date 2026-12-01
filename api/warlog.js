@@ -1,0 +1,94 @@
+// Função serverless da Vercel: guarda o último estado do monitor de guerra (que roda no PC
+// do dono do site) para que os "Logs da guerra" abram em qualquer aparelho.
+//  - POST (só com a chave WARLOG_TOKEN): o enviador manda { status, stats } a cada 30 s.
+//  - GET (público): devolve o último estado recebido.
+// Banco: o mesmo Upstash Redis do Audr. Sem Upstash (rodando local), usa memória.
+
+import { timingSafeEqual } from 'node:crypto'
+
+const KEY = 'warlog:ra'
+const TTL_S = 7 * 24 * 3600
+const MAX_EVENTS = 150
+const MAX_BYTES = 900_000
+
+function findEnv(suffix, fallback) {
+  if (process.env[fallback]) return process.env[fallback]
+  const key = Object.keys(process.env).find((k) => k.endsWith(suffix) && !k.includes('READ_ONLY'))
+  return key ? process.env[key] : undefined
+}
+const REDIS_URL = findEnv('_REST_API_URL', 'UPSTASH_REDIS_REST_URL')
+const REDIS_TOKEN = findEnv('_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN')
+const persistent = Boolean(REDIS_URL && REDIS_TOKEN)
+let memory = null
+
+async function redis(command) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(command),
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error(`Upstash respondeu ${res.status}`)
+  return (await res.json()).result
+}
+
+function authorized(req) {
+  const expected = process.env.WARLOG_TOKEN
+  if (!expected) return false
+  const got = String(req.headers?.authorization ?? '').replace(/^Bearer\s+/i, '')
+  const a = Buffer.from(got)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+async function readBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body
+  if (typeof req.body === 'string') return JSON.parse(req.body || '{}')
+  let raw = ''
+  for await (const chunk of req) {
+    raw += chunk
+    if (raw.length > MAX_BYTES * 2) throw new Error('corpo grande demais')
+  }
+  return JSON.parse(raw || '{}')
+}
+
+export default async function handler(req, res) {
+  const send = (code, body, cache = 'no-store') => {
+    res.statusCode = code
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', cache)
+    res.end(JSON.stringify(body))
+  }
+
+  try {
+    if (req.method === 'GET' || !req.method) {
+      const raw = persistent ? await redis(['GET', KEY]) : memory
+      // cache curto na CDN: muitos visitantes = poucas leituras no Redis
+      return send(200, raw ? JSON.parse(raw) : { status: null }, 'public, s-maxage=15, stale-while-revalidate=30')
+    }
+
+    if (req.method === 'POST') {
+      if (!authorized(req)) return send(401, { error: 'Chave inválida.' })
+      const body = await readBody(req)
+      const status = body?.status
+      if (!status || typeof status !== 'object' || !Array.isArray(status.eventsLog)) {
+        return send(400, { error: 'Envie { status, stats } do monitor.' })
+      }
+      const value = JSON.stringify({
+        status: { ...status, eventsLog: status.eventsLog.slice(0, MAX_EVENTS) },
+        stats: body.stats && typeof body.stats === 'object' ? body.stats : null,
+        receivedAt: new Date().toISOString(),
+      })
+      if (value.length > MAX_BYTES) return send(413, { error: 'Dados grandes demais.' })
+      if (persistent) await redis(['SET', KEY, value, 'EX', String(TTL_S)])
+      else memory = value
+      return send(200, { ok: true })
+    }
+
+    res.setHeader('Allow', 'GET, POST')
+    return send(405, { error: 'Método não suportado.' })
+  } catch (err) {
+    console.error('warlog:', err)
+    return send(502, { error: 'Não foi possível acessar o banco agora.' })
+  }
+}

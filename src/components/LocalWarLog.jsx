@@ -259,14 +259,17 @@ export default function LocalWarLog({ now }) {
   const generated = status.generatedAt
     ? Date.parse(status.generatedAt)
     : (status.generated ?? 0) * 1000;
+  // o monitor gera dados a cada ~30 s; sem novidade há 3 min = PC/monitor desligado
+  const fresh = now - generated < 3 * 60_000
   const shown = expanded ? events : events.slice(0, PAGE);
 
   return (
     <section className="panel lwl">
       <div className="lwl-head">
         <h3 className="lwl-title">Logs da guerra</h3>
-        <span className="lwl-live">
-          <span className="lwl-dot" /> ao vivo · monitor local
+        <span className={`lwl-live ${fresh ? '' : 'off'}`}>
+          <span className="lwl-dot" /> {fresh ? 'ao vivo' : 'monitor offline'}
+          {monitor.via === 'local' ? ' · local' : ''}
         </span>
       </div>
       <p className="lwl-sub">

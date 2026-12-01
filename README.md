@@ -61,3 +61,16 @@ Código em `src/components/LocalWarLog.jsx`.
   Assim os outros visitantes não recebem o pedido de permissão de "rede local" do Chrome.
 - Se o monitor não responder em 2 s, o card simplesmente não aparece.
 - Atualiza a cada 30 s com a página visível.
+
+### Logs da guerra em qualquer aparelho (`/api/warlog`)
+
+O PC que roda o monitor envia o estado dele para o site a cada 30 s, e o card passa a abrir em
+qualquer celular ou computador (os dados ficam no mesmo Upstash Redis do Audr).
+
+1. Na Vercel, em Settings → Environment Variables, crie `WARLOG_TOKEN` com uma chave longa e
+   aleatória e faça um redeploy.
+2. No PC do monitor, rode `tools/push-warlog.mjs` (Node 18+) com a mesma chave:
+   `WARLOG_TOKEN=sua-chave node tools/push-warlog.mjs`
+   (PowerShell: `$env:WARLOG_TOKEN="sua-chave"; node tools/push-warlog.mjs`).
+
+Se o PC desligar, o card mostra os últimos dados com o selo "monitor offline".

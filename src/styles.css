@@ -3623,3 +3623,14 @@ button {
   color: var(--muted);
   background: rgba(255, 255, 255, 0.02);
 }
+
+.lwl-live.off {
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--muted);
+}
+
+.lwl-live.off .lwl-dot {
+  background: #8b95a7;
+  animation: none;
+}

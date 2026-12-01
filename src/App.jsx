@@ -12,6 +12,7 @@ import WarMap, { useWarStatus } from './WarMap.jsx'
 import MaterialsMap from './MaterialsMap.jsx'
 import CraftCalculator from './CraftCalculator.jsx'
 import LocalWarLog from './components/LocalWarLog.jsx'
+import { useLocalMonitor } from './hooks/useLocalMonitor.js'
 import { EmberBackground, JUST_SPAWNED_MS, RollingText } from './anim.jsx'
 import Audr from './Audr.jsx'
 import { audrWindow } from './audrWindow.js'
@@ -1019,6 +1020,7 @@ function XymeraldCard({ now }) {
 
 function HomeView({ rows, now, onOpenEpics, war }) {
   const [first, ...others] = rows
+  const monitor = useLocalMonitor()
   return (
     <>
       <section
@@ -1041,8 +1043,6 @@ function HomeView({ rows, now, onOpenEpics, war }) {
 
       <XymeraldCard now={now} />
 
-      <WarMap {...war} />
-
       <section className="panel">
         <h3 className="panel-title">Na sequência</h3>
         <ul className="home-list">
@@ -1062,7 +1062,9 @@ function HomeView({ rows, now, onOpenEpics, war }) {
         </button>
       </section>
 
-      <LocalWarLog now={now} />
+      <WarMap {...war} monitor={monitor} now={now} />
+
+      <LocalWarLog now={now} monitor={monitor} />
     </>
   )
 }

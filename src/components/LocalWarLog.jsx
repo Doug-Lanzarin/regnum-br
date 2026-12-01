@@ -1,6 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { useLocalMonitor } from "../hooks/useLocalMonitor.js";
-import BalanceCard from "./BalanceCard.jsx";
+import { useMemo, useState } from "react";
 
 // mesmas cores de reino usadas no resto do site (mapa de guerra e épicos)
 const REALM = {
@@ -140,49 +138,12 @@ const METRICS = [
   { id: "wish", label: "Desejos", icon: "🐉", get: (d) => d.wishes?.count },
 ];
 
-const OWNERS_MS = 60_000;
-
-/** Quem é dono de cada forte agora, pelo War Status oficial (mesma API do mapa da guerra) */
-function useFortOwners() {
-  const [owners, setOwners] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch(
-          `./api/wz?world=ra&t=${Math.floor(Date.now() / OWNERS_MS)}`,
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        const forts = (data.realms ?? []).flatMap((x) => x.forts ?? []);
-        if (!forts.length) return;
-        const byRealm = Object.fromEntries(REALMS.map((r) => [r, []]));
-        for (const f of forts) {
-          const key = String(f.owner ?? "").toLowerCase();
-          if (byRealm[key]) byRealm[key].push(f.name);
-        }
-        if (alive) setOwners({ byRealm, total: forts.length });
-      } catch {
-        /* sem dados oficiais: a linha "Em posse" some */
-      }
-    };
-    load();
-    const timer = setInterval(load, OWNERS_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
-  return owners;
-}
-
-function Summary24h({ stats, owners }) {
+function Summary24h({ stats }) {
   const p = stats?.periods?.["24h"];
-  if (!p && !owners) return null;
+  if (!p) return null;
   return (
     <div className="lwl-summary">
-      <span className="lwl-label">Situação dos reinos</span>
+      <span className="lwl-label">Últimas 24 h</span>
       <table className="lwl-table">
         <thead>
           <tr>
@@ -195,47 +156,21 @@ function Summary24h({ stats, owners }) {
           </tr>
         </thead>
         <tbody>
-          {owners && (
-            <tr className="lwl-own">
+          {METRICS.map((m) => (
+            <tr key={m.id}>
               <th scope="row">
-                <span aria-hidden="true">🏰</span> Fortes agora
+                <span aria-hidden="true">{m.icon}</span> {m.label}
               </th>
               {REALMS.map((r) => {
-                const names = owners.byRealm[r] ?? [];
+                const v = p[r] ? (m.get(p[r]) ?? 0) : 0;
                 return (
-                  <td
-                    key={r}
-                    className={names.length ? "" : "zero"}
-                    title={names.join(", ") || "Nenhum forte"}
-                  >
-                    {names.length}
-                    <small>/{owners.total}</small>
+                  <td key={r} className={v ? "" : "zero"}>
+                    {v}
                   </td>
                 );
               })}
             </tr>
-          )}
-          {p && (
-            <tr className="lwl-period">
-              <th colSpan={REALMS.length + 1}>Últimas 24 h</th>
-            </tr>
-          )}
-          {p &&
-            METRICS.map((m) => (
-              <tr key={m.id}>
-                <th scope="row">
-                  <span aria-hidden="true">{m.icon}</span> {m.label}
-                </th>
-                {REALMS.map((r) => {
-                  const v = p[r] ? (m.get(p[r]) ?? 0) : 0;
-                  return (
-                    <td key={r} className={v ? "" : "zero"}>
-                      {v}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+          ))}
         </tbody>
       </table>
     </div>
@@ -243,9 +178,7 @@ function Summary24h({ stats, owners }) {
 }
 
 /** Card "Logs da guerra": só aparece quando o monitor local responde */
-export default function LocalWarLog({ now }) {
-  const monitor = useLocalMonitor();
-  const owners = useFortOwners();
+export default function LocalWarLog({ now, monitor }) {
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState(false);
 
@@ -265,98 +198,95 @@ export default function LocalWarLog({ now }) {
   const shown = expanded ? events : events.slice(0, PAGE);
 
   return (
-    <>
-      <BalanceCard monitor={monitor} now={now} />
-      <section className="panel lwl">
-        <div className="lwl-head">
-          <h3 className="lwl-title">Logs da guerra</h3>
-          <span className={`lwl-live ${fresh ? "" : "off"}`}>
-            <span className="lwl-dot" /> {fresh ? "ao vivo" : "monitor offline"}
-            {monitor.via === "local" ? " · local" : ""}
-          </span>
-        </div>
-        <p className="lwl-sub">
-          Atualizado {ago(now - generated)}
-          {status.source?.ok === false && (
-            <span className="lwl-warn"> · fonte oficial fora do ar</span>
-          )}
-        </p>
+    <section className="panel lwl">
+      <div className="lwl-head">
+        <h3 className="lwl-title">Logs da guerra</h3>
+        <span className={`lwl-live ${fresh ? "" : "off"}`}>
+          <span className="lwl-dot" /> {fresh ? "ao vivo" : "monitor offline"}
+          {monitor.via === "local" ? " · local" : ""}
+        </span>
+      </div>
+      <p className="lwl-sub">
+        Atualizado {ago(now - generated)}
+        {status.source?.ok === false && (
+          <span className="lwl-warn"> · fonte oficial fora do ar</span>
+        )}
+      </p>
 
-        <Summary24h stats={stats} owners={owners} />
+      <Summary24h stats={stats} />
 
-        <div className="lwl-filters" role="group" aria-label="Filtrar eventos">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className={`lwl-chip ${f.id === filter ? "on" : ""}`}
-              aria-pressed={f.id === filter}
-              onClick={() => {
-                setFilter(f.id);
-                setExpanded(false);
-              }}
-            >
-              {f.label}
-            </button>
+      <div className="lwl-filters" role="group" aria-label="Filtrar eventos">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={`lwl-chip ${f.id === filter ? "on" : ""}`}
+            aria-pressed={f.id === filter}
+            onClick={() => {
+              setFilter(f.id);
+              setExpanded(false);
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {events.length === 0 ? (
+        <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
+      ) : (
+        <div className="lwl-days">
+          {groupByDay(shown, now).map(([day, list]) => (
+            <div key={day} className="lwl-day">
+              <h4 className="lwl-day-title">{day}</h4>
+              <ul className="lwl-list">
+                {list.map((e, i) => {
+                  const t = eventTime(e);
+                  const realm = REALM[e.owner] ?? REALM[e.location];
+                  const label = TYPE_LABEL[e.type]?.(e);
+                  return (
+                    <li
+                      key={e.id ?? `${t}-${i}`}
+                      className={`lwl-item ${e.invasion ? "invasion" : ""} ${e.type === "source" ? "source" : ""}`}
+                      style={{
+                        "--realm-color": realm?.color ?? "var(--muted)",
+                      }}
+                    >
+                      <span className="lwl-icon" aria-hidden="true">
+                        {iconOf(e)}
+                      </span>
+                      <div className="lwl-text">
+                        <span className="lwl-meta">
+                          {label && <span className="lwl-type">{label}</span>}
+                          <time
+                            dateTime={new Date(t).toISOString()}
+                            title={formatWhen(t)}
+                          >
+                            {timeFmt.format(new Date(t))} · {ago(now - t)}
+                          </time>
+                        </span>
+                        <span className="lwl-msg">
+                          <Message text={cleanMessage(e.message)} />
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           ))}
         </div>
+      )}
 
-        {events.length === 0 ? (
-          <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
-        ) : (
-          <div className="lwl-days">
-            {groupByDay(shown, now).map(([day, list]) => (
-              <div key={day} className="lwl-day">
-                <h4 className="lwl-day-title">{day}</h4>
-                <ul className="lwl-list">
-                  {list.map((e, i) => {
-                    const t = eventTime(e);
-                    const realm = REALM[e.owner] ?? REALM[e.location];
-                    const label = TYPE_LABEL[e.type]?.(e);
-                    return (
-                      <li
-                        key={e.id ?? `${t}-${i}`}
-                        className={`lwl-item ${e.invasion ? "invasion" : ""} ${e.type === "source" ? "source" : ""}`}
-                        style={{
-                          "--realm-color": realm?.color ?? "var(--muted)",
-                        }}
-                      >
-                        <span className="lwl-icon" aria-hidden="true">
-                          {iconOf(e)}
-                        </span>
-                        <div className="lwl-text">
-                          <span className="lwl-meta">
-                            {label && <span className="lwl-type">{label}</span>}
-                            <time
-                              dateTime={new Date(t).toISOString()}
-                              title={formatWhen(t)}
-                            >
-                              {timeFmt.format(new Date(t))} · {ago(now - t)}
-                            </time>
-                          </span>
-                          <span className="lwl-msg">
-                            <Message text={cleanMessage(e.message)} />
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {events.length > PAGE && (
-          <button
-            type="button"
-            className="panel-link"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? "Ver menos" : `Ver mais (${events.length - PAGE})`}
-          </button>
-        )}
-      </section>
-    </>
+      {events.length > PAGE && (
+        <button
+          type="button"
+          className="panel-link"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? "Ver menos" : `Ver mais (${events.length - PAGE})`}
+        </button>
+      )}
+    </section>
   );
 }

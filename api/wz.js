@@ -84,6 +84,7 @@ export function fromMonitor(status) {
       relics: relics
         .filter((r) => r.realm === key && r.status === 'altar')
         .map((r) => ({ name: r.name, location: r.name })),
+      transit: relics.filter((r) => r.realm === key && r.status !== 'altar').map((r) => r.name),
       forts: forts
         .filter((f) => f.home === key)
         .map((f) => ({

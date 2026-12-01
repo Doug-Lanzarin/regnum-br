@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { computeBalance, mergeWishes, SEED_WISHES, wishesFromEvents, WINDOW_MS } from './balance.js'
 import { BOSSES } from './bosses.js'
 
 const REALM_COLOR = Object.fromEntries(BOSSES.map((b) => [b.realm, b.color]))
@@ -76,9 +77,35 @@ function GemDot({ owner }) {
   )
 }
 
-export default function WarMap({ world, status }) {
+const brtFmt = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const brtWhen = (ms) => {
+  const t = brtFmt.format(new Date(ms)).replace(/[.,]/g, '')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+const wishFmt = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const inDays = (ms, now) => {
+  const d = Math.ceil((ms - now) / 86_400_000)
+  return d <= 1 ? 'hoje' : `em ${d} d`
+}
+
+/** Painel "Guerra": mapa + situação de cada reino (fortes, gemas, relíquias, balanço) */
+export default function WarMap({ world, status, monitor, now }) {
   const { data, error, loading, checkedAt } = status
   const [imgFailed, setImgFailed] = useState(false)
+  const [open, setOpen] = useState(null) // 'forts' | 'wishes' | null
 
   useEffect(() => setImgFailed(false), [world, data?.updated])
 
@@ -100,31 +127,32 @@ export default function WarMap({ world, status }) {
     prevOwners.current = owners
   }, [data])
 
-  const realms = data?.realms ?? []
-  const held = Object.fromEntries(
-    REALMS.map((r) => [
-      r,
-      realms.reduce((n, x) => n + x.forts.filter((f) => f.owner === r).length, 0),
-    ]),
+  // Balanço: desejos do dragão dos últimos 10 dias
+  const minute = Math.floor(now / 60_000)
+  const wishes = useMemo(
+    () => mergeWishes(monitor?.wishes ?? [], wishesFromEvents(monitor?.status?.eventsLog), SEED_WISHES),
+    [monitor],
   )
+  const balances = useMemo(() => computeBalance(wishes, minute * 60_000), [wishes, minute])
+  const recentWishes = wishes.filter((w) => w.at >= now - WINDOW_MS)
+
+  const realms = data?.realms ?? []
   const totalForts = realms.reduce((n, x) => n + x.forts.length, 0)
+  const fromMonitor = data?.source === 'monitor'
+  const toggle = (id) => setOpen((v) => (v === id ? null : id))
 
   return (
     <section className="panel wz">
       <div className="wz-head">
         <div>
-          <h3 className="wz-title">Mapa de guerra</h3>
+          <h3 className="wz-title">Guerra · {world === 'ra' ? 'Ra' : world}</h3>
           <span className="wz-updated">
-            {data?.updated
-              ? `Status de ${timeFmt.format(new Date(data.updated))}`
-              : loading
-                ? 'Carregando…'
-                : 'Dados do site oficial'}
+            {data?.updated ? `Status de ${timeFmt.format(new Date(data.updated))}` : loading ? 'Carregando…' : 'Status da guerra'}
             {checkedAt && (
               <>
                 {' · '}
                 <span className={`wz-live ${error ? 'off' : ''}`} />
-                verificado às {secFmt.format(new Date(checkedAt))}
+                {fromMonitor ? 'ao vivo' : `verificado às ${secFmt.format(new Date(checkedAt))}`}
               </>
             )}
           </span>
@@ -146,28 +174,73 @@ export default function WarMap({ world, status }) {
         )}
       </div>
 
-      {totalForts > 0 && (
-        <div className="wz-score" aria-label="Fortes por reino">
-          {REALMS.map((r) => (
-            <div key={r} style={{ '--realm-color': REALM_COLOR[r] }}>
-              <strong key={held[r]} className="wz-score-num">{held[r]}</strong>
-              <span>{r}</span>
-            </div>
-          ))}
+      {realms.length > 0 && (
+        <div className="wp-grid">
+          {REALMS.map((r) => {
+            const block = realms.find((x) => x.realm === r)
+            const held = realms.reduce((n, x) => n + x.forts.filter((f) => f.owner === r).length, 0)
+            const lost = block ? block.forts.filter((f) => f.captured).length : 0
+            const bal = balances.find((b) => b.realm === r.toLowerCase())
+            const transit = block?.transit ?? []
+            const relicsHome = block?.relics?.length ?? 0
+            return (
+              <div key={r} className="wp-realm" style={{ '--realm-color': REALM_COLOR[r] }}>
+                <span className="wp-name">{r}</span>
+                <div className="wp-forts">
+                  <strong key={held} className="wz-score-num">
+                    {held}
+                  </strong>
+                  <span>/{totalForts} fortes</span>
+                </div>
+                {lost > 0 ? <span className="wp-lost">{lost} sob ataque</span> : <span className="wp-ok">reino intacto</span>}
+
+                <span className="wz-gems wp-gems" aria-label="Gemas">
+                  {(block?.gems ?? []).map((g, i) => (
+                    <GemDot key={i} owner={g} />
+                  ))}
+                </span>
+
+                <span className={`wp-relics ${transit.length ? 'moving' : ''}`}>
+                  {transit.length ? `${transit.length} relíquia${transit.length > 1 ? 's' : ''} em trânsito` : `${relicsHome} relíquias no altar`}
+                </span>
+
+                {bal && (
+                  <div className="wp-bal" title={`${bal.wishCount} desejos nos últimos 10 dias`}>
+                    <span className="wp-bal-label">Balanço</span>
+                    <span className={`wp-bal-tier t${bal.tier}`}>{bal.tier}</span>
+                    <span className="wp-bal-next">
+                      {bal.wishCount} desejo{bal.wishCount === 1 ? '' : 's'}
+                      {bal.nextChange !== null && (
+                        <span title={brtWhen(bal.nextChange)}>
+                          {' · '}vira {bal.nextTier} {inDays(bal.nextChange, now)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
       {realms.length > 0 && (
+        <div className="wp-toggles">
+          <button type="button" className={`lwl-chip ${open === 'forts' ? 'on' : ''}`} aria-expanded={open === 'forts'} onClick={() => toggle('forts')}>
+            Fortes
+          </button>
+          <button type="button" className={`lwl-chip ${open === 'wishes' ? 'on' : ''}`} aria-expanded={open === 'wishes'} onClick={() => toggle('wishes')}>
+            Desejos ({recentWishes.length})
+          </button>
+        </div>
+      )}
+
+      {open === 'forts' && (
         <div className="wz-realms">
-          {realms.map(({ realm, gems, relics, forts }) => (
+          {realms.map(({ realm, relics, forts, transit }) => (
             <div key={realm} className="wz-realm" style={{ '--realm-color': REALM_COLOR[realm] }}>
               <div className="wz-realm-head">
                 <span className="wz-realm-name">{realm}</span>
-                <span className="wz-gems" aria-label="Gemas">
-                  {gems.map((g, i) => (
-                    <GemDot key={i} owner={g} />
-                  ))}
-                </span>
               </div>
               <ul className="wz-forts">
                 {forts.map((f) => (
@@ -181,10 +254,28 @@ export default function WarMap({ world, status }) {
                 ))}
               </ul>
               <span className="wz-relics">
-                Relíquias no reino: {relics.length ? relics.map((r) => r.name).join(', ') : 'nenhuma'}
+                Relíquias no altar: {relics.length ? relics.map((x) => x.name).join(', ') : 'nenhuma'}
+                {transit?.length ? ` · em trânsito: ${transit.join(', ')}` : ''}
               </span>
             </div>
           ))}
+        </div>
+      )}
+
+      {open === 'wishes' && (
+        <div className="wp-wishes-box">
+          <p className="wp-note">O balanço só sobe na virada das 21:00 (Brasília); um desejo novo do próprio reino baixa na hora.</p>
+          <ul className="bal-wishes">
+            {recentWishes.map((w) => (
+              <li key={`${w.realm}-${w.at}`} style={{ '--realm-color': REALM_COLOR[w.realm.charAt(0).toUpperCase() + w.realm.slice(1)] }}>
+                <span className="bal-when">{wishFmt.format(new Date(w.at)).replace(',', '')}</span>
+                <span aria-hidden="true">🐉</span>
+                <span>
+                  <b>{w.realm.charAt(0).toUpperCase() + w.realm.slice(1)}</b> fez um desejo do dragão
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -192,12 +283,12 @@ export default function WarMap({ world, status }) {
         <p className="wz-error">
           {data
             ? 'Não foi possível atualizar agora; mostrando o último status. Nova tentativa em 1 minuto.'
-            : 'Não foi possível ler os dados do site oficial agora. Nova tentativa em 1 minuto.'}
+            : 'Não foi possível ler o status da guerra agora. Nova tentativa em 1 minuto.'}
         </p>
       )}
 
       <a className="wz-source" href={`${OFFICIAL_PAGE}&world=${world}`} target="_blank" rel="noreferrer">
-        Fonte: championsofregnum.com ›
+        {fromMonitor ? 'Fonte: monitor Regnum BR · página oficial ›' : 'Fonte: championsofregnum.com ›'}
       </a>
     </section>
   )

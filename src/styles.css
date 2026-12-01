@@ -3600,3 +3600,26 @@ button {
 .lwl-msg b {
   font-weight: 700;
 }
+
+.lwl-table tr.lwl-own td {
+  font-size: 0.98rem;
+}
+
+.lwl-table tr.lwl-own td small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 1px;
+}
+
+.lwl-table tr.lwl-period th {
+  padding-top: 9px;
+  padding-bottom: 5px;
+  text-align: left;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.02);
+}

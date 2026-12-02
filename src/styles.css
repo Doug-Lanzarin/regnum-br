@@ -4071,3 +4071,141 @@ a.hd-card:active {
     height: 7px;
   }
 }
+
+/* Battlezone: no celular ocupa a linha inteira (2 colunas); no computador fica ao lado dos outros */
+.hd-card.bz {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 12px;
+  animation-delay: 0.1s;
+}
+
+.bz-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bz-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  color: var(--realm-color);
+  background: color-mix(in srgb, var(--realm-color) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--realm-color) 40%, transparent);
+  vertical-align: 1px;
+}
+
+.hd-card.bz.on .bz-pill::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--realm-color);
+  vertical-align: 1px;
+  animation: live 2s ease-in-out infinite;
+}
+
+.bz-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--realm-color);
+  background: color-mix(in srgb, var(--realm-color) 14%, var(--surface-alt));
+}
+
+.bz-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bz-today {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  min-width: 96px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.bz-today-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.bz-today ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bz-today li {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  background: var(--surface-alt);
+  border: 1px solid var(--line-soft);
+  color: var(--ink-2);
+}
+
+.bz-today li.past {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.bz-today li.live {
+  color: #6fd67f;
+  border-color: rgba(111, 214, 127, 0.5);
+  background: rgba(111, 214, 127, 0.12);
+}
+
+.bz-today li.next {
+  color: #f2b84b;
+  border-color: rgba(242, 184, 75, 0.45);
+}
+
+@media (min-width: 760px) {
+  .hd-duo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hd-card.bz {
+    grid-column: auto;
+  }
+}
+
+.hd-who .bz-icon {
+  color: var(--realm-color);
+  overflow: visible;
+}
+
+.hd-card.bz .hd-who strong {
+  white-space: normal;
+}

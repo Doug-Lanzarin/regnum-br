@@ -30,6 +30,7 @@ import { BOSS_WEAPONS } from './bossWeapons.js'
 import { MAGNANITA_WEAPONS } from './magnanitaWeapons.js'
 import { CRAFTING_GROUPS, formatCraftTime, formatGameTime } from './crafting.js'
 import { formatBrasilia, nextXymeraldReset } from './xymerald.js'
+import { bzStatus, bzWindowsOfDay } from './battlezone.js'
 
 function useNow(interval = 1000) {
   const [now, setNow] = useState(() => Date.now())
@@ -1020,7 +1021,64 @@ const shortWhen = (fmt, ms) => {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-/** Dois cards compactos lado a lado: próximo épico e reset do Xymerald */
+const brtHour = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+const hourLabel = (ms) => {
+  const [h, m] = brtHour.format(new Date(ms)).split(':')
+  return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`
+}
+
+const swordsIcon = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" />
+    <path d="M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2" />
+  </svg>
+)
+
+/** Battlezone (Team Deathmatch): ativa até quando, ou quando abre a próxima */
+function BzCard({ now }) {
+  const { active, current, next } = bzStatus(now)
+  const target = active ? current.end : next.start
+  const today = bzWindowsOfDay(now)
+  const nextIsToday = !active && today.some((w) => w.start === next.start)
+  return (
+    <div className={`hd-card bz ${active ? 'on' : ''}`} style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}>
+      <div className="bz-main">
+        <span className="hd-kicker">
+          Battlezone <span className="bz-pill">{active ? 'Ativa' : 'Fechada'}</span>
+        </span>
+        <div className="hd-who">
+          <span className="bz-icon">{swordsIcon}</span>
+          <div>
+            <strong>Team Deathmatch</strong>
+            <span>
+              {active
+                ? `termina às ${hourLabel(current.end)}`
+                : `abre ${nextIsToday ? 'hoje' : shortWhen(brtShort, next.start).split(' ')[0]} às ${hourLabel(next.start)}`}
+            </span>
+          </div>
+        </div>
+        <RollingText text={formatDuration(target - now)} className="hd-time" />
+        <span className="hd-at">{active ? 'para terminar' : 'para abrir'} · BRT</span>
+      </div>
+      <div className="bz-today">
+        <span className="bz-today-label">Hoje</span>
+        <ul>
+          {today.map((w) => {
+            const state = now >= w.end ? 'past' : now >= w.start ? 'live' : w.start === next?.start ? 'next' : ''
+            return (
+              <li key={w.start} className={state}>
+                {hourLabel(w.start)}–{hourLabel(w.end)}
+              </li>
+            )
+          })}
+          {!today.length && <li className="past">sem BZ</li>}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** Cards compactos: próximo épico, reset do Xymerald e Battlezone */
 function HomeTimers({ first, now }) {
   const resetAt = nextXymeraldReset(now)
   const soon = first.cycle.remaining <= 60 * 60 * 1000
@@ -1054,6 +1112,7 @@ function HomeTimers({ first, now }) {
           {shortWhen(brtShort, resetAt)} · BRT
         </span>
       </div>
+      <BzCard now={now} />
     </div>
   )
 }

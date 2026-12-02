@@ -40,3 +40,16 @@ export function bzWindowsOfDay(now, timeZone = 'America/Sao_Paulo') {
   const today = key(now)
   return windowsAround(now).filter((w) => key(w.start) === today)
 }
+
+/** Próximos 7 dias (a partir de hoje no fuso indicado), cada um com suas janelas */
+export function bzWeek(now, timeZone = 'America/Sao_Paulo') {
+  const key = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
+  const days = new Map()
+  for (const w of windowsAround(now)) {
+    const k = key(w.start)
+    if (k < key(now)) continue
+    if (!days.has(k)) days.set(k, [])
+    days.get(k).push(w)
+  }
+  return [...days.entries()].slice(0, 7).map(([day, windows]) => ({ day, windows }))
+}

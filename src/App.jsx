@@ -30,7 +30,7 @@ import { BOSS_WEAPONS } from './bossWeapons.js'
 import { MAGNANITA_WEAPONS } from './magnanitaWeapons.js'
 import { CRAFTING_GROUPS, formatCraftTime, formatGameTime } from './crafting.js'
 import { formatBrasilia, nextXymeraldReset } from './xymerald.js'
-import { bzStatus, bzWindowsOfDay } from './battlezone.js'
+import { bzStatus, bzWeek, bzWindowsOfDay } from './battlezone.js'
 
 function useNow(interval = 1000) {
   const [now, setNow] = useState(() => Date.now())
@@ -279,7 +279,7 @@ const parseHash = () => {
     itemTopic: itemTopic?.id ?? null,
     itemGroup: itemGroup?.id ?? null,
     craftPage: tab === 'crafting' && sub === 'calculadora' ? 'calculadora' : null,
-    homePage: tab === 'inicio' && sub === 'logs' ? 'logs' : null,
+    homePage: tab === 'inicio' && (sub === 'logs' || sub === 'bz') ? sub : null,
   }
 }
 
@@ -1041,7 +1041,12 @@ function BzCard({ now }) {
   const today = bzWindowsOfDay(now)
   const nextIsToday = !active && today.some((w) => w.start === next.start)
   return (
-    <div className={`hd-card bz ${active ? 'on' : ''}`} style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}>
+    <a
+      className={`hd-card bz ${active ? 'on' : ''}`}
+      href="#inicio/bz"
+      aria-label="Ver todos os horários da Battlezone"
+      style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}
+    >
       <div className="bz-main">
         <span className="hd-kicker">
           Battlezone <span className="bz-pill">{active ? 'Ativa' : 'Fechada'}</span>
@@ -1074,7 +1079,108 @@ function BzCard({ now }) {
           {!today.length && <li className="past">sem BZ</li>}
         </ul>
       </div>
-    </div>
+    </a>
+  )
+}
+
+const BZ_ZONES = [
+  { id: 'brt', label: 'Brasília', tz: 'America/Sao_Paulo' },
+  { id: 'utc', label: 'UTC (jogo)', tz: 'UTC' },
+]
+
+/** Tela com todos os dias e horários da Battlezone */
+function BzPage({ now }) {
+  const [zoneId, setZoneId] = useState(() => {
+    try {
+      return localStorage.getItem('regnum-br:bz-zone') === 'utc' ? 'utc' : 'brt'
+    } catch {
+      return 'brt'
+    }
+  })
+  const zone = BZ_ZONES.find((z) => z.id === zoneId)
+  const pick = (id) => {
+    setZoneId(id)
+    try {
+      localStorage.setItem('regnum-br:bz-zone', id)
+    } catch {
+      /* sem armazenamento */
+    }
+  }
+  const { active, current, next } = bzStatus(now)
+  const week = bzWeek(now, zone.tz)
+  const hourFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, hour: '2-digit', minute: '2-digit' })
+  const hour = (ms) => {
+    const [h, m] = hourFmt.format(new Date(ms)).split(':')
+    return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`
+  }
+  const longDayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, weekday: 'long' })
+  const dayLabel = (ms, i) => {
+    if (i === 0) return 'Hoje'
+    if (i === 1) return 'Amanhã'
+    const t = longDayFmt.format(new Date(ms)).replace('-feira', '')
+    return t.charAt(0).toUpperCase() + t.slice(1)
+  }
+  const dateFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, day: '2-digit', month: '2-digit' })
+  const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, weekday: 'short' })
+
+  return (
+    <section className="item-page bzp">
+      <a className="nav-back" href="#inicio">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 6-6 6 6 6" />
+        </svg>
+        Início
+      </a>
+      <h1 className="item-page-title">Battlezone</h1>
+
+      <div className={`bzp-status ${active ? 'on' : ''}`} style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}>
+        <span className="bz-icon">{swordsIcon}</span>
+        <div className="bzp-status-text">
+          <span className="hd-kicker">
+            Team Deathmatch <span className="bz-pill">{active ? 'Ativa' : 'Fechada'}</span>
+          </span>
+          <strong>
+            {active ? `Termina às ${hour(current.end)}` : `Abre ${weekdayFmt.format(new Date(next.start)).replace('.', '')} às ${hour(next.start)}`}
+          </strong>
+        </div>
+        <RollingText text={formatDuration((active ? current.end : next.start) - now)} className="bzp-count" />
+      </div>
+
+      <div className="bzp-zones" role="group" aria-label="Fuso dos horários">
+        {BZ_ZONES.map((z) => (
+          <button key={z.id} type="button" className={`lwl-chip ${z.id === zoneId ? 'on' : ''}`} aria-pressed={z.id === zoneId} onClick={() => pick(z.id)}>
+            {z.label}
+          </button>
+        ))}
+      </div>
+
+      <ul className="bzp-week">
+        {week.map(({ day, windows }, i) => (
+          <li key={day} className={i === 0 ? 'today' : ''}>
+            <div className="bzp-day">
+              <strong>{dayLabel(windows[0].start, i)}</strong>
+              <span>
+                {i < 2 ? `${weekdayFmt.format(new Date(windows[0].start)).replace('.', '')} ` : ''}
+                {dateFmt.format(new Date(windows[0].start))}
+              </span>
+            </div>
+            <div className="bzp-slots">
+              {windows.map((w) => {
+                const state = now >= w.end ? 'past' : now >= w.start ? 'live' : w.start === next?.start ? 'next' : ''
+                return (
+                  <span key={w.start} className={`bzp-slot ${state}`}>
+                    {hour(w.start)}–{hour(w.end)}
+                    {state === 'live' && <em>agora</em>}
+                    {state === 'next' && <em>próxima</em>}
+                  </span>
+                )
+              })}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="wp-note bzp-note">Calendário do Team Deathmatch conforme o jogo (horários em UTC, convertidos para o fuso escolhido).</p>
+    </section>
   )
 }
 
@@ -1170,6 +1276,7 @@ function LogsPage({ monitor, now }) {
 function HomeView({ rows, now, war, page }) {
   const monitor = useLocalMonitor()
   if (page === 'logs') return <LogsPage monitor={monitor} now={now} />
+  if (page === 'bz') return <BzPage now={now} />
   return (
     <>
       <HomeTimers first={rows[0]} now={now} />

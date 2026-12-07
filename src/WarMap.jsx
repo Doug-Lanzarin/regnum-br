@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FORT_ICON_PATHS, FORT_POS, WALL_LINES, WAR_MAP_IMAGE, WAR_MAP_RATIO } from './warMapLayout.js'
 import { computeBalance, mergeWishes, SEED_WISHES, wishesFromEvents, WINDOW_MS } from './balance.js'
 import { BOSSES } from './bosses.js'
 
@@ -7,8 +8,6 @@ const REALMS = ['Alsius', 'Ignis', 'Syrtis']
 const NEUTRAL = '#5b6577'
 const REFRESH_MS = 60_000
 const OFFICIAL_PAGE = 'https://www.championsofregnum.com/index.php?l=1&sec=3'
-const mapUrl = (world, version) =>
-  `https://www.championsofregnum.com/ranking/data/${world}/gen_map.jpg?v=${version}`
 
 const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
@@ -104,10 +103,7 @@ const inDays = (ms, now) => {
 /** Painel "Guerra": mapa + situação de cada reino (fortes, gemas, relíquias, balanço) */
 export default function WarMap({ world, status, monitor, now }) {
   const { data, error, loading, checkedAt } = status
-  const [imgFailed, setImgFailed] = useState(false)
   const [open, setOpen] = useState(null) // 'forts' | 'wishes' | null
-
-  useEffect(() => setImgFailed(false), [world, data?.updated])
 
   // fortes que mudaram de dono na última atualização: pulsam por alguns segundos
   const prevOwners = useRef(null)
@@ -159,19 +155,41 @@ export default function WarMap({ world, status, monitor, now }) {
         </div>
       </div>
 
-      <div className="wz-map">
-        {imgFailed ? (
-          <div className="wz-map-fallback">Não foi possível carregar o mapa agora.</div>
-        ) : (
-          <img
-            src={mapUrl(world, data?.updated ?? Math.floor((checkedAt ?? Date.now()) / REFRESH_MS))}
-            alt="Mapa de guerra"
-            width="500"
-            height="500"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-          />
-        )}
+      <div className="wm" style={{ aspectRatio: WAR_MAP_RATIO }}>
+        <img className="wm-base" src={WAR_MAP_IMAGE} alt="Mapa da zona de guerra" draggable="false" />
+        <svg className="wm-walls" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {Object.entries(WALL_LINES).map(([r, [[x1, y1], [x2, y2]]]) => (
+            <g key={r}>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} className="wm-wall-bg" />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} className="wm-wall" />
+            </g>
+          ))}
+        </svg>
+        <span className="wm-realm" style={{ left: '3%', top: '13%', '--realm-color': REALM_COLOR.Alsius }}>Alsius</span>
+        <span className="wm-realm" style={{ right: '3%', top: '3%', '--realm-color': REALM_COLOR.Ignis }}>Ignis</span>
+        <span className="wm-realm" style={{ left: '3%', bottom: '4%', '--realm-color': REALM_COLOR.Syrtis }}>Syrtis</span>
+        {realms.flatMap((x) => x.forts).map((f) => {
+          const at = FORT_POS[f.number]
+          if (!at) return null
+          const kind = f.kind === 'fort' ? 'keep' : f.kind
+          const short = kind === 'wall' ? 'Muralha' : f.name.replace(/^Fort\s+/, '').replace(/\s+Castle$/, '')
+          return (
+            <span
+              key={f.name}
+              className={`wm-fort ${f.captured ? 'captured' : ''} ${changed.has(f.name) ? 'changed' : ''}`}
+              style={{ left: `${at[0]}%`, top: `${at[1]}%`, '--owner-color': REALM_COLOR[f.owner] }}
+              title={`${f.name} (${f.number}) · ${f.owner}${f.captured ? ` · capturado de ${f.home}` : ''}`}
+            >
+              <span className="wm-mark">
+                <svg viewBox="0 0 512 512" className="wm-icon" aria-hidden="true">
+                  <path d={FORT_ICON_PATHS[kind]} />
+                </svg>
+                <span className="wm-num">{f.number}</span>
+              </span>
+              <span className="wm-name">{short}</span>
+            </span>
+          )
+        })}
       </div>
 
       {realms.length > 0 && (

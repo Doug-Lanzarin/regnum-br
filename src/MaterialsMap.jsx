@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { WZ_MAP_RATIO, WZ_MATERIALS, WZ_ONLY_INSIDE } from './wzMaterials.js'
+import { WZ_FORTS, WZ_MAP_RATIO, WZ_MATERIALS, WZ_ONLY_INSIDE, WZ_WALLS } from './wzMaterials.js'
 
 function MatIcon({ mat, size }) {
   if (mat.icon) return <img src={mat.icon} alt="" width={size} height={size} loading="lazy" />
@@ -52,7 +52,24 @@ export default function MaterialsMap() {
       </div>
 
       <div className="mm-map" style={{ aspectRatio: WZ_MAP_RATIO }}>
-        <img className="mm-base" src="./wz-materiais/base.jpg" alt="Mapa da zona de guerra de Regnum" />
+        <img className="mm-base" src="./wz-materiais/mapa.jpg" alt="Mapa da zona de guerra de Regnum" />
+        <svg className="mm-walls" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {Object.entries(WZ_WALLS).map(([r, [[x1, y1], [x2, y2]]]) => (
+            <g key={r}>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} className="mm-wall-bg" />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} className="mm-wall" />
+            </g>
+          ))}
+        </svg>
+        <span className="mm-realm alsius" style={{ left: '2%', top: '13%' }}>Alsius</span>
+        <span className="mm-realm ignis" style={{ left: '72%', top: '14%' }}>Ignis</span>
+        <span className="mm-realm syrtis" style={{ left: '2%', top: '84%' }}>Syrtis</span>
+        {WZ_FORTS.map((f) => (
+          <span key={f.n} className={`mm-fort ${f.realm}`} style={{ left: `${f.at[0]}%`, top: `${f.at[1]}%` }}>
+            <span className="mm-fort-num">{f.n}</span>
+            {f.name && <span className="mm-fort-name">{f.name}</span>}
+          </span>
+        ))}
         {WZ_MATERIALS.map((m) => (
           <img
             key={m.id}

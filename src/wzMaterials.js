@@ -1,6 +1,7 @@
 // Materiais de crafting na zona de guerra (fora das muralhas).
 // Posições em % do mapa (public/wz-materiais/mapa.jpg): mapa do Audr, completado à direita
-// (ilha a leste) pelo mapa antigo. Mapa antigo: REDO.
+// (ilha a leste) pelo mapa antigo. Mapa antigo: REDO. O base.jpg fica em public/ só para quem
+// ainda estiver com uma versão antiga do site em cache.
 
 export const WZ_MAP_RATIO = 1639 / 1425
 

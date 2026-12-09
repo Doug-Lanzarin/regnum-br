@@ -96,9 +96,14 @@ const wishFmt = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit',
 })
+// dia do calendário em Brasília (a virada do balanço é às 21:00 de Brasília)
+const brtDayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+const brtDayNumber = (ms) => Date.parse(`${brtDayKey.format(new Date(ms))}T00:00:00Z`) / 86_400_000
 const inDays = (ms, now) => {
-  const d = Math.ceil((ms - now) / 86_400_000)
-  return d <= 1 ? 'hoje' : `em ${d} d`
+  const d = Math.round(brtDayNumber(ms) - brtDayNumber(now))
+  if (d <= 0) return 'hoje 21h'
+  if (d === 1) return 'amanhã'
+  return `em ${d} d`
 }
 
 /** Painel "Guerra": mapa + situação de cada reino (fortes, gemas, relíquias, balanço) */

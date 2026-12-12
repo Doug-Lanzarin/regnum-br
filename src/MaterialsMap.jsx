@@ -33,7 +33,7 @@ export default function MaterialsMap() {
             aria-pressed={selected === m.id}
             onClick={() => toggle(m.id)}
           >
-            <MatIcon mat={m} size={26} />
+            <MatIcon mat={m} size={22} />
             <span className="mm-pick-name">{m.name}</span>
             <span className="mm-pick-count">{m.spots.length}</span>
           </button>

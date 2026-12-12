@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AUDR_SPAWNS, nearestSpawn } from './audrSpawns.js'
 
 const MIN_ZOOM = 1
 const MAX_ZOOM = 6
@@ -174,7 +175,8 @@ export default function Audr() {
     const r = mapRef.current.getBoundingClientRect()
     const x = (e.clientX - r.left - view.x) / (r.width * view.s)
     const y = (e.clientY - r.top - view.y) / (r.height * view.s)
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) setPending({ x, y })
+    // o Audr só aparece em locais fixos: a marcação encaixa no ponto mais próximo do toque
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) setPending(nearestSpawn(x, y, RATIO))
   }
 
   const confirm = async (e) => {
@@ -215,7 +217,7 @@ export default function Audr() {
               ? 'Carregando…'
               : mark
                 ? `Marcado por ${mark.name ?? 'alguém'} às ${time.format(new Date(mark.at))}`
-                : 'Nenhuma marcação ainda. Toque no mapa para marcar.'}
+                : 'Nenhuma marcação ainda. Toque no ponto amarelo onde o Audr apareceu.'}
           </p>
         </div>
         {state.end && <span className="audr-until">Aberto até {when.format(new Date(state.end))}</span>}
@@ -234,6 +236,13 @@ export default function Audr() {
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, '--inv': 1 / view.s }}
         >
           <img src="./audr/mapa.jpg" alt="Mapa do Audr" draggable="false" />
+          {AUDR_SPAWNS.map(([sx, sy]) => {
+            const taken = mark && Math.abs(mark.x - sx) < 0.002 && Math.abs(mark.y - sy) < 0.002
+            const chosen = pending && pending.x === sx && pending.y === sy
+            return taken || chosen ? null : (
+              <span key={`${sx}-${sy}`} className="audr-spot" style={{ left: `${sx * 100}%`, top: `${sy * 100}%` }} />
+            )
+          })}
           {mark && (
             <div key={mark.at} className="audr-mark" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}>
               <span className="audr-ripple" aria-hidden="true" />

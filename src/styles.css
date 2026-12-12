@@ -4807,3 +4807,16 @@ a.hd-card.bz:hover {
   border-radius: 12px;
   border: 1px solid var(--line);
 }
+
+/* Audr: locais possíveis de surgimento (a marcação encaixa no mais próximo) */
+.audr-spot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+  background: rgba(12, 14, 20, 0.75);
+  border: 2px solid rgba(255, 210, 77, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}

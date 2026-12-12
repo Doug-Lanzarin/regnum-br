@@ -4580,7 +4580,6 @@ a.hd-card.bz:hover {
 }
 
 .mm-map .mm-pin {
-  cursor: default;
   animation: mm-fade 0.3s ease both;
 }
 

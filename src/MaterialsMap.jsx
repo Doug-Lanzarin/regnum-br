@@ -11,8 +11,8 @@ function MatIcon({ mat, size }) {
 }
 
 /**
- * Mapa da zona de guerra. Sem material escolhido, cada local aparece só como um ponto colorido;
- * ao escolher um material, o mapa mostra apenas ele (área + ícones) e esconde o resto.
+ * Mapa da zona de guerra. Sem material escolhido, mostra todos (áreas + ícones);
+ * ao escolher um material, o mapa mostra apenas ele e esconde o resto.
  */
 export default function MaterialsMap() {
   const [selected, setSelected] = useState(null)
@@ -75,44 +75,30 @@ export default function MaterialsMap() {
             {f.name && <span className="mm-fort-name">{f.name}</span>}
           </span>
         ))}
-        {current && (
+        {WZ_MATERIALS.filter((m) => !current || m.id === current.id).map((m) => (
           <img
-            key={current.id}
+            key={m.id}
             className="mm-layer"
-            src={current.overlay}
+            src={m.overlay}
             alt=""
-            style={{
-              left: `${current.bbox[0]}%`,
-              top: `${current.bbox[1]}%`,
-              width: `${current.bbox[2]}%`,
-              height: `${current.bbox[3]}%`,
-            }}
+            style={{ left: `${m.bbox[0]}%`, top: `${m.bbox[1]}%`, width: `${m.bbox[2]}%`, height: `${m.bbox[3]}%` }}
           />
+        ))}
+        {WZ_MATERIALS.filter((m) => !current || m.id === current.id).flatMap((m) =>
+          m.spots.map(([x, y], i) => (
+            <button
+              key={`${m.id}-${i}`}
+              type="button"
+              className={`mm-pin ${current ? 'active' : ''}`}
+              style={{ left: `${x}%`, top: `${y}%`, '--mat': m.color }}
+              aria-label={m.name}
+              title={`${m.name} (${m.game})`}
+              onClick={() => toggle(m.id)}
+            >
+              <MatIcon mat={m} size={22} />
+            </button>
+          )),
         )}
-        {current
-          ? current.spots.map(([x, y], i) => (
-              <span
-                key={`${current.id}-${i}`}
-                className="mm-pin"
-                style={{ left: `${x}%`, top: `${y}%`, '--mat': current.color }}
-                title={`${current.name} (${current.game})`}
-              >
-                <MatIcon mat={current} size={22} />
-              </span>
-            ))
-          : WZ_MATERIALS.flatMap((m) =>
-              m.spots.map(([x, y], i) => (
-                <button
-                  key={`${m.id}-${i}`}
-                  type="button"
-                  className="mm-dot"
-                  style={{ left: `${x}%`, top: `${y}%`, '--mat': m.color }}
-                  aria-label={m.name}
-                  title={m.name}
-                  onClick={() => setSelected(m.id)}
-                />
-              )),
-            )}
       </div>
 
       <p className="mm-note">Só dentro dos reinos: {WZ_ONLY_INSIDE.join(', ')}. Mapa base: REDO.</p>

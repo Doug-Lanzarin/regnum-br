@@ -262,9 +262,6 @@ export default function Audr() {
           )}
         </div>
       </div>
-      <p className="audr-hint">
-        Use dois dedos ou a roda do mouse para dar zoom e arraste para mover. Toque para marcar.
-      </p>
 
       {pending && (
         <form ref={formRef} className="audr-confirm" onSubmit={confirm} aria-label="Confirmar marcação">
@@ -304,7 +301,72 @@ export default function Audr() {
           Banco de dados não configurado: a marcação ainda não é compartilhada entre os usuários.
         </p>
       )}
-      <p className="audr-note">Só existe uma marcação: quem confirma uma nova substitui a anterior. Mapa: REDO.</p>
+      <AudrInfo />
     </section>
+  )
+}
+
+/** Guia do Audr: o que ele vende, tiers, quando os pontos contam e onde ele aparece */
+function AudrInfo() {
+  return (
+    <div className="audr-info">
+      <section className="audr-info-block">
+        <h2>Audr — Mercador de Moedas Regnum</h2>
+        <p>
+          O Audr é um mercador que aparece no mapa e vende itens especiais (como montarias) em troca de Moedas Regnum.
+          O que você pode comprar depende da sua reputação, medida em Pontos do Reino. Os itens da loja mudam toda
+          semana.
+        </p>
+      </section>
+
+      <section className="audr-info-block">
+        <h3>Como liberar os Tiers</h3>
+        <p>Você ganha Pontos do Reino matando jogadores inimigos. Quanto mais pontos, mais itens ficam liberados:</p>
+        <ul className="audr-tiers">
+          <li>
+            <span>Tier 1</span>
+            <strong>200 pontos</strong>
+          </li>
+          <li>
+            <span>Tier 2</span>
+            <strong>300 pontos</strong>
+          </li>
+          <li>
+            <span>Tier 3</span>
+            <strong>750 pontos</strong>
+          </li>
+        </ul>
+        <p className="audr-info-warn">
+          Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as
+          kills não somam para o Audr.
+        </p>
+      </section>
+
+      <section className="audr-info-block">
+        <h3>Os pontos são por personagem</h3>
+        <p>Os pontos não somam na conta: cada personagem tem os seus.</p>
+        <p className="audr-info-tip">
+          <b>Dica:</b> escolha um único personagem e foque nele no fim de semana para chegar aos 750 mais rápido.
+        </p>
+      </section>
+
+      <section className="audr-info-block">
+        <h3>Salvaguardar item</h3>
+        <p>O botão Salvaguardar da loja também só libera com 750 pontos (Tier 3).</p>
+      </section>
+
+      <section className="audr-info-block">
+        <h3>Onde o Audr aparece</h3>
+        <p>Ele surge em locais pré-definidos do mapa. Os possíveis pontos estão marcados na imagem abaixo.</p>
+        <img
+          className="audr-spawns"
+          src="./audr/locais.webp"
+          alt="Mapa com os possíveis locais onde o Audr aparece"
+          width="1278"
+          height="1425"
+          loading="lazy"
+        />
+      </section>
+    </div>
   )
 }

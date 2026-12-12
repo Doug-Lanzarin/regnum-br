@@ -4705,3 +4705,105 @@ a.hd-card.bz:hover {
     display: none;
   }
 }
+
+/* Guia do Audr abaixo do mapa */
+.audr-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.audr-info-block {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.audr-info-block h2,
+.audr-info-block h3 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.audr-info-block h2 {
+  font-size: 1.05rem;
+}
+
+.audr-info-block h3 {
+  font-size: 0.95rem;
+}
+
+.audr-info-block p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.audr-info-block p + p,
+.audr-info-block p + ul,
+.audr-info-block ul + p {
+  margin-top: 10px;
+}
+
+.audr-info-block b {
+  color: var(--ink);
+}
+
+.audr-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audr-tiers li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+
+.audr-tiers span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.audr-tiers strong {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+
+.audr-info-warn,
+.audr-info-tip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.audr-info-warn {
+  border-left: 3px solid #f2b84b;
+}
+
+.audr-info-tip {
+  border-left: 3px solid var(--gold);
+}
+
+.audr-spawns {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}

@@ -53,7 +53,7 @@ button {
   max-width: 1120px;
   margin: 0 auto;
   padding: max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    calc(120px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    calc(96px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 /* ---------- Topo ---------- */
@@ -2225,14 +2225,15 @@ button {
 .tabbar {
   position: fixed;
   left: 50%;
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  /* no iPhone a área segura tem ~34px: a barra desce para perto da linha de início, sem encostar nela */
+  bottom: max(12px, calc(env(safe-area-inset-bottom) - 6px));
   z-index: 50;
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  width: min(620px, calc(100% - 32px));
-  padding: 8px;
+  gap: 4px;
+  width: min(560px, calc(100% - 28px));
+  padding: 5px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   border: 1px solid var(--line);
@@ -2245,8 +2246,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 52px;
+  gap: 7px;
+  min-height: 46px;
   padding: 0 10px;
   border: none;
   border-radius: 999px;
@@ -2257,8 +2258,8 @@ button {
 }
 
 .tab svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
@@ -2295,8 +2296,8 @@ button {
 
 .tab-pill {
   position: absolute;
-  top: 8px;
-  bottom: 8px;
+  top: 5px;
+  bottom: 5px;
   left: 0;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -4862,4 +4863,17 @@ a.hd-card.bz:hover {
   width: 34px;
   height: 34px;
   border-color: #ffd24d;
+}
+
+/* esmaece o conteúdo que passa por trás da barra de abas */
+.app::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  height: calc(72px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70%);
+  pointer-events: none;
 }

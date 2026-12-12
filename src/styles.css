@@ -4820,3 +4820,46 @@ a.hd-card.bz:hover {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
+
+/* Audr marcado: rosto do Audr pulsando no lugar da bolinha vermelha; os outros locais ficam apagados */
+.audr-layer.has-mark .audr-spot {
+  opacity: 0.3;
+}
+
+.audr-map img.audr-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #ffd24d;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.5);
+  animation: audr-face-pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes audr-face-pulse {
+  0% {
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(255, 210, 77, 0.75);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 0 22px rgba(255, 210, 77, 0);
+  }
+}
+
+.audr-mark .audr-label {
+  bottom: 24px;
+  border-color: rgba(255, 210, 77, 0.6);
+}
+
+.audr-mark .audr-label b {
+  color: #ffd98a;
+}
+
+.audr-mark .audr-ripple {
+  width: 34px;
+  height: 34px;
+  border-color: #ffd24d;
+}

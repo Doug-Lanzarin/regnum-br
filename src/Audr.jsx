@@ -232,7 +232,7 @@ export default function Audr() {
         role="presentation"
       >
         <div
-          className="audr-layer"
+          className={`audr-layer ${mark ? 'has-mark' : ''}`}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, '--inv': 1 / view.s }}
         >
           <img src="./audr/mapa.jpg" alt="Mapa do Audr" draggable="false" />
@@ -246,7 +246,7 @@ export default function Audr() {
           {mark && (
             <div key={mark.at} className="audr-mark" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}>
               <span className="audr-ripple" aria-hidden="true" />
-              <span className="audr-pin" aria-label="Marcação atual" />
+              <img className="audr-face" src="./audr/audr-pin.png" alt="Audr marcado aqui" width="160" height="160" draggable="false" />
               <span className="audr-label">
                 <b>{mark.name ?? 'Alguém'}</b> · {time.format(new Date(mark.at))}
               </span>

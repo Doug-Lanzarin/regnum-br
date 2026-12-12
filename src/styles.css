@@ -4467,3 +4467,232 @@ a.hd-card.bz:hover {
   color: var(--realm);
   background: rgba(10, 14, 22, 0.78);
 }
+
+/* ---------- Crafting mais limpo ---------- */
+/* materiais: grade fixa (tudo visível, sem rolar para o lado) */
+.mm-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.mm-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px 4px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.mm-pick img,
+.mm-pick .mm-icon-fallback {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--mat);
+}
+
+.mm-pick-count {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mm-pick.on {
+  border-color: var(--mat);
+  background: color-mix(in srgb, var(--mat) 14%, var(--surface));
+}
+
+.mm-pick:focus-visible,
+.rb-tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.mm-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0 4px 8px;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+}
+
+.mm-status b {
+  color: var(--ink);
+}
+
+.mm-status .mm-clear {
+  margin-left: auto;
+  min-height: 30px;
+  padding: 0 12px;
+}
+
+.mm-status-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--mat);
+}
+
+/* visão geral: só um ponto por local */
+.mm-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(10, 13, 19, 0.9);
+  background: var(--mat);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.mm-dot::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.mm-map .mm-layer {
+  opacity: 1;
+  animation: mm-fade 0.3s ease both;
+}
+
+.mm-map .mm-pin {
+  cursor: default;
+  animation: mm-fade 0.3s ease both;
+}
+
+@keyframes mm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* com material escolhido, os fortes ficam discretos */
+.mm-map.focus .mm-fort {
+  opacity: 0.55;
+}
+
+/* nomes dos fortes só em telas largas */
+@media (max-width: 700px) {
+  .mm-fort-name {
+    display: none;
+  }
+
+  .mm-fort-num {
+    width: 15px;
+    height: 15px;
+    font-size: 0.52rem;
+    border-width: 1.5px;
+  }
+}
+
+/* receitas: alternador + lista única agrupada por nível */
+.rb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.rb-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-tab.on {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+
+.rb-count {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rb-block + .rb-block {
+  margin-top: 14px;
+}
+
+.rb-level {
+  margin: 0 0 6px 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.recipe-list.rb-list {
+  gap: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rb-list > .recipe {
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+
+.rb-list > .recipe + .recipe {
+  border-top: 1px solid var(--line);
+}
+
+.rb-list > .recipe.open {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rb-list .recipe-head {
+  min-height: 52px;
+  padding: 8px 12px;
+}
+
+.rb-list .recipe-head:focus-visible {
+  border-radius: 0;
+}
+
+.rb-list .recipe-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.rb-list .recipe-name {
+  font-size: 0.9rem;
+}

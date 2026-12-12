@@ -616,7 +616,6 @@ function RecipeItem({ recipe, open, onToggle }) {
       >
         <ItemIcon src={icon} name={recipe.name} className="recipe-icon" size={36} />
         <span className="recipe-name">{recipe.name}</span>
-        {recipe.level && <span className="recipe-level">Nv. {recipe.level}</span>}
         <svg className="recipe-chevron" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -855,17 +854,54 @@ function CraftingView() {
         {navChevron}
       </a>
       <MaterialsMap />
-      {CRAFTING_GROUPS.map((group) => (
-        <section key={group.id} className="crafting-group">
-          <h2 className="crafting-title">{group.label}</h2>
-          <ul className="recipe-list">
-            {group.recipes.map((r) => (
+      <RecipeBook openIds={openIds} toggle={toggle} />
+    </div>
+  )
+}
+
+/** Agrupa receitas por nível (as que não têm nível ficam num grupo só) */
+function byLevel(recipes) {
+  const map = new Map()
+  for (const r of recipes) {
+    const k = r.level ?? null
+    if (!map.has(k)) map.set(k, [])
+    map.get(k).push(r)
+  }
+  return [...map.entries()]
+}
+
+/** Receitas e aprimoramentos: um de cada vez, numa lista única agrupada por nível */
+function RecipeBook({ openIds, toggle }) {
+  const [groupId, setGroupId] = useState(CRAFTING_GROUPS[0].id)
+  const group = CRAFTING_GROUPS.find((g) => g.id === groupId) ?? CRAFTING_GROUPS[0]
+  return (
+    <section className="crafting-group">
+      <div className="rb-tabs" role="tablist" aria-label="Tipo de receita">
+        {CRAFTING_GROUPS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            role="tab"
+            aria-selected={g.id === group.id}
+            className={`rb-tab ${g.id === group.id ? 'on' : ''}`}
+            onClick={() => setGroupId(g.id)}
+          >
+            {g.id === 'aprimoramentos' ? 'Aprimoramentos' : g.label}
+            <span className="rb-count">{g.recipes.length}</span>
+          </button>
+        ))}
+      </div>
+      {byLevel(group.recipes).map(([level, recipes]) => (
+        <div key={`${group.id}-${level}`} className="rb-block">
+          {level !== null && <h3 className="rb-level">Nível {level}</h3>}
+          <ul className="recipe-list rb-list">
+            {recipes.map((r) => (
               <RecipeItem key={r.id} recipe={r} open={openIds.has(r.id)} onToggle={() => toggle(r.id)} />
             ))}
           </ul>
-        </section>
+        </div>
       ))}
-    </div>
+    </section>
   )
 }
 

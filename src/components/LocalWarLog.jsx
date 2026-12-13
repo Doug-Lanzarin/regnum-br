@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t, tWar, LOCALE } from "../i18n.js";
 
 // mesmas cores de reino usadas no resto do site (mapa de guerra e épicos)
 const REALM = {
@@ -9,16 +10,16 @@ const REALM = {
 const REALMS = ["alsius", "ignis", "syrtis"];
 
 const FILTERS = [
-  { id: "all", label: "Todos", test: () => true },
-  { id: "forts", label: "Fortes", test: (e) => e.type === "fort" },
+  { id: "all", label: t("Todos"), test: () => true },
+  { id: "forts", label: t("Fortes"), test: (e) => e.type === "fort" },
   {
     id: "invasions",
-    label: "Invasões",
+    label: t("Invasões"),
     test: (e) => e.type === "fort" && e.invasion,
   },
-  { id: "gems", label: "Gemas", test: (e) => e.type === "gem" },
-  { id: "relics", label: "Relíquias", test: (e) => e.type === "relic" },
-  { id: "wishes", label: "Desejos", test: (e) => e.type === "wish" },
+  { id: "gems", label: t("Gemas"), test: (e) => e.type === "gem" },
+  { id: "relics", label: t("Relíquias"), test: (e) => e.type === "relic" },
+  { id: "wishes", label: t("Desejos"), test: (e) => e.type === "wish" },
 ];
 
 const PAGE = 20;
@@ -35,7 +36,8 @@ function groupByDay(list, now) {
 }
 const MAX = 100;
 
-const dateFmt = new Intl.DateTimeFormat("pt-BR", {
+const dateFmt = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: "h23",
   weekday: "short",
   day: "2-digit",
   month: "2-digit",
@@ -49,12 +51,12 @@ const formatWhen = (ms) => {
 
 function ago(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `há ${s} s`;
+  if (s < 60) return t("há {x}", { x: `${s} s` });
   const m = Math.floor(s / 60);
-  if (m < 60) return `há ${m} min`;
+  if (m < 60) return t("há {x}", { x: `${m} min` });
   const h = Math.floor(m / 60);
-  if (h < 24) return `há ${h} h${m % 60 ? ` ${m % 60} min` : ""}`;
-  return `há ${Math.floor(h / 24)} d`;
+  if (h < 24) return t("há {x}", { x: `${h} h${m % 60 ? ` ${m % 60} min` : ""}` });
+  return t("há {x}", { x: `${Math.floor(h / 24)} d` });
 }
 
 function iconOf(e) {
@@ -67,11 +69,12 @@ function iconOf(e) {
   return "•";
 }
 
-const timeFmt = new Intl.DateTimeFormat("pt-BR", {
+const timeFmt = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: "h23",
   hour: "2-digit",
   minute: "2-digit",
 });
-const dayFmt = new Intl.DateTimeFormat("pt-BR", {
+const dayFmt = new Intl.DateTimeFormat(LOCALE, {
   weekday: "long",
   day: "2-digit",
   month: "2-digit",
@@ -81,8 +84,8 @@ const dayFmt = new Intl.DateTimeFormat("pt-BR", {
 function dayLabel(ms, now) {
   const start = (x) => new Date(new Date(x).toDateString()).getTime();
   const diff = Math.round((start(now) - start(ms)) / 86400000);
-  if (diff === 0) return "Hoje";
-  if (diff === 1) return "Ontem";
+  if (diff === 0) return t("Hoje");
+  if (diff === 1) return t("Ontem");
   const s = dayFmt.format(new Date(ms));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -111,16 +114,16 @@ function Message({ text }) {
 const TYPE_LABEL = {
   fort: (e) =>
     e.invasion
-      ? "Invasão"
+      ? t("Invasão")
       : e.action === "recovered"
-        ? "Forte recuperado"
-        : "Forte capturado",
-  gem: (e) => (e.action === "recovered" ? "Gema recuperada" : "Gema roubada"),
+        ? t("Forte recuperado")
+        : t("Forte capturado"),
+  gem: (e) => (e.action === "recovered" ? t("Gema recuperada") : t("Gema roubada")),
   relic: (e) =>
-    e.action === "altar" ? "Relíquia no altar" : "Relíquia em trânsito",
-  wish: () => "Desejo do dragão",
+    e.action === "altar" ? t("Relíquia no altar") : t("Relíquia em trânsito"),
+  wish: () => t("Desejo do dragão"),
   source: (e) =>
-    e.action === "recovered" ? "Fonte normalizada" : "Fonte fora do ar",
+    e.action === "recovered" ? t("Fonte normalizada") : t("Fonte fora do ar"),
 };
 
 const eventTime = (e) => (e.at ? Date.parse(e.at) : (e.date ?? 0) * 1000);
@@ -129,13 +132,13 @@ const eventTime = (e) => (e.at ? Date.parse(e.at) : (e.date ?? 0) * 1000);
 const METRICS = [
   {
     id: "forts",
-    label: "Conquistas",
+    label: t("Conquistas"),
     icon: "⚔️",
     get: (d) => (d.forts?.captured ?? 0) + (d.forts?.recovered ?? 0),
   },
-  { id: "inv", label: "Invasões", icon: "⚠️", get: (d) => d.invasions?.count },
-  { id: "gems", label: "Gemas", icon: "💎", get: (d) => d.gems?.stolen?.count },
-  { id: "wish", label: "Desejos", icon: "🐉", get: (d) => d.wishes?.count },
+  { id: "inv", label: t("Invasões"), icon: "⚠️", get: (d) => d.invasions?.count },
+  { id: "gems", label: t("Gemas"), icon: "💎", get: (d) => d.gems?.stolen?.count },
+  { id: "wish", label: t("Desejos"), icon: "🐉", get: (d) => d.wishes?.count },
 ];
 
 function Summary24h({ stats }) {
@@ -143,11 +146,11 @@ function Summary24h({ stats }) {
   if (!p) return null;
   return (
     <div className="lwl-summary">
-      <span className="lwl-label">Últimas 24 h</span>
+      <span className="lwl-label">{t("Últimas 24 h")}</span>
       <table className="lwl-table">
         <thead>
           <tr>
-            <th aria-label="Indicador" />
+            <th aria-label={t("Indicador")} />
             {REALMS.map((r) => (
               <th key={r} style={{ color: REALM[r].color }}>
                 {REALM[r].label}
@@ -200,22 +203,22 @@ export default function LocalWarLog({ now, monitor }) {
   return (
     <section className="panel lwl">
       <div className="lwl-head">
-        <h3 className="lwl-title">Logs da guerra</h3>
+        <h3 className="lwl-title">{t("Logs da guerra")}</h3>
         <span className={`lwl-live ${fresh ? "" : "off"}`}>
-          <span className="lwl-dot" /> {fresh ? "ao vivo" : "monitor offline"}
+          <span className="lwl-dot" /> {fresh ? t("ao vivo") : t("monitor offline")}
           {monitor.via === "local" ? " · local" : ""}
         </span>
       </div>
       <p className="lwl-sub">
-        Atualizado {ago(now - generated)}
+        {t("Atualizado {x}", { x: ago(now - generated) })}
         {status.source?.ok === false && (
-          <span className="lwl-warn"> · fonte oficial fora do ar</span>
+          <span className="lwl-warn"> · {t("fonte oficial fora do ar")}</span>
         )}
       </p>
 
       <Summary24h stats={stats} />
 
-      <div className="lwl-filters" role="group" aria-label="Filtrar eventos">
+      <div className="lwl-filters" role="group" aria-label={t("Filtrar eventos")}>
         {FILTERS.map((f) => (
           <button
             key={f.id}
@@ -233,7 +236,7 @@ export default function LocalWarLog({ now, monitor }) {
       </div>
 
       {events.length === 0 ? (
-        <p className="lwl-empty">Nenhuma mudança registrada ainda.</p>
+        <p className="lwl-empty">{t("Nenhuma mudança registrada ainda.")}</p>
       ) : (
         <div className="lwl-days">
           {groupByDay(shown, now).map(([day, list]) => (
@@ -241,12 +244,12 @@ export default function LocalWarLog({ now, monitor }) {
               <h4 className="lwl-day-title">{day}</h4>
               <ul className="lwl-list">
                 {list.map((e, i) => {
-                  const t = eventTime(e);
+                  const at = eventTime(e);
                   const realm = REALM[e.owner] ?? REALM[e.location];
                   const label = TYPE_LABEL[e.type]?.(e);
                   return (
                     <li
-                      key={e.id ?? `${t}-${i}`}
+                      key={e.id ?? `${at}-${i}`}
                       className={`lwl-item ${e.invasion ? "invasion" : ""} ${e.type === "source" ? "source" : ""}`}
                       style={{
                         "--realm-color": realm?.color ?? "var(--muted)",
@@ -259,14 +262,14 @@ export default function LocalWarLog({ now, monitor }) {
                         <span className="lwl-meta">
                           {label && <span className="lwl-type">{label}</span>}
                           <time
-                            dateTime={new Date(t).toISOString()}
-                            title={formatWhen(t)}
+                            dateTime={new Date(at).toISOString()}
+                            title={formatWhen(at)}
                           >
-                            {timeFmt.format(new Date(t))} · {ago(now - t)}
+                            {timeFmt.format(new Date(at))} · {ago(now - at)}
                           </time>
                         </span>
                         <span className="lwl-msg">
-                          <Message text={cleanMessage(e.message)} />
+                          <Message text={tWar(cleanMessage(e.message))} />
                         </span>
                       </div>
                     </li>
@@ -284,7 +287,7 @@ export default function LocalWarLog({ now, monitor }) {
           className="panel-link"
           onClick={() => setExpanded((v) => !v)}
         >
-          {expanded ? "Ver menos" : `Ver mais (${events.length - PAGE})`}
+          {expanded ? t("Ver menos") : t("Ver mais ({n})", { n: events.length - PAGE })}
         </button>
       )}
     </section>

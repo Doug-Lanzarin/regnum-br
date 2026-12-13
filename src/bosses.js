@@ -1,3 +1,5 @@
+import { t, LOCALE } from './i18n.js'
+
 // Tempo de respawn de cada chefe: 61 horas
 export const RESPAWN_HOURS = 61
 export const RESPAWN_MS = RESPAWN_HOURS * 60 * 60 * 1000
@@ -57,7 +59,8 @@ export function splitDuration(ms) {
 export const pad = (n) => String(n).padStart(2, '0')
 
 
-const dateFmt = new Intl.DateTimeFormat('pt-BR', {
+const dateFmt = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: 'h23',
   weekday: 'short',
   day: '2-digit',
   month: '2-digit',
@@ -84,13 +87,13 @@ export function formatDuration(ms) {
 
 /** "há 2d 3h", "há 3h 20m", "há 5m" */
 export function formatRelativePast(ms) {
-  if (ms <= 0) return 'agora'
+  if (ms <= 0) return t('agora')
   const total = Math.floor(ms / 1000)
   const d = Math.floor(total / 86400)
   const h = Math.floor((total % 86400) / 3600)
   const m = Math.floor((total % 3600) / 60)
-  if (d > 0) return `há ${d}d ${h}h`
-  if (h > 0) return `há ${h}h ${m}m`
-  if (m > 0) return `há ${m}m`
-  return 'há poucos segundos'
+  if (d > 0) return t('há {x}', { x: `${d}d ${h}h` })
+  if (h > 0) return t('há {x}', { x: `${h}h ${m}m` })
+  if (m > 0) return t('há {x}', { x: `${m}m` })
+  return t('há poucos segundos')
 }

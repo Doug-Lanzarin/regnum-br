@@ -31,6 +31,8 @@ import { MAGNANITA_WEAPONS } from './magnanitaWeapons.js'
 import { CRAFTING_GROUPS, formatCraftTime, formatGameTime } from './crafting.js'
 import { formatBrasilia, nextXymeraldReset } from './xymerald.js'
 import { bzStatus, bzWeek, bzWindowsOfDay } from './battlezone.js'
+import { t, tb, LOCALE, hourText } from './i18n.js'
+import LangSwitch from './LangSwitch.jsx'
 
 function useNow(interval = 1000) {
   const [now, setNow] = useState(() => Date.now())
@@ -53,7 +55,7 @@ function BossCard({ boss, lastSpawn, now, featured }) {
       className={`bc-card ${featured ? 'bc-featured' : ''} ${soon ? 'bc-soon' : ''} ${justSpawned ? 'bc-spawned' : ''}`}
       style={{ '--realm-color': boss.color }}
     >
-      {featured && <span className="bc-featured-tag">Próximo a reaparecer</span>}
+      {featured && <span className="bc-featured-tag">{t('Próximo a reaparecer')}</span>}
 
       <div className="bc-header">
         {iconFailed ? (
@@ -76,9 +78,9 @@ function BossCard({ boss, lastSpawn, now, featured }) {
       </div>
 
       <div className="bc-countdown">
-        <span className="bc-countdown-label">{justSpawned ? 'Status' : 'Reaparece em'}</span>
+        <span className="bc-countdown-label">{justSpawned ? t('Status') : t('Reaparece em')}</span>
         {justSpawned ? (
-          <span className="bc-countdown-value bc-spawn-text">Pode já ter reaparecido!</span>
+          <span className="bc-countdown-value bc-spawn-text">{t('Pode já ter reaparecido!')}</span>
         ) : (
           <RollingText text={formatDuration(cycle.remaining)} className="bc-countdown-value" />
         )}
@@ -86,20 +88,20 @@ function BossCard({ boss, lastSpawn, now, featured }) {
 
       <dl className="bc-meta">
         <div>
-          <dt>Último spawn</dt>
+          <dt>{t('Último spawn')}</dt>
           <dd>
             {formatDate(cycle.prev)}
             <span className="bc-relative"> ({formatRelativePast(now - cycle.prev)})</span>
           </dd>
         </div>
         <div>
-          <dt>Próximo horário</dt>
+          <dt>{t('Próximo horário')}</dt>
           <dd>{formatDate(cycle.next)}</dd>
         </div>
       </dl>
 
       <details className="bc-upcoming">
-        <summary>Ver mais horários</summary>
+        <summary>{t('Ver mais horários')}</summary>
         <ul>
           {upcoming.map((at) => (
             <li key={at}>{formatDate(at)}</li>
@@ -107,7 +109,7 @@ function BossCard({ boss, lastSpawn, now, featured }) {
         </ul>
       </details>
 
-      <p className="bc-description">Chefe de mundo do reino de {boss.realm}.</p>
+      <p className="bc-description">{t('Chefe de mundo do reino de {realm}.', { realm: boss.realm })}</p>
     </article>
   )
 }
@@ -318,7 +320,7 @@ function formatLongTime(sec) {
   const d = Math.floor(sec / 86400)
   const p = (n) => String(n).padStart(2, '0')
   const hms = `${p(Math.floor((sec % 86400) / 3600))}:${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`
-  return d ? `${d} ${d > 1 ? 'dias' : 'dia'} ${hms}` : hms
+  return d ? `${d} ${d > 1 ? t('dias') : t('dia')} ${hms}` : hms
 }
 
 /** Detalhes de crafting (êxito, tempo, nível, materiais) */
@@ -326,24 +328,24 @@ function CraftDetails({ craft }) {
   return (
     <dl className="gear-craft">
       {craft.chance != null && <div>
-        <dt>Êxito</dt>
+        <dt>{t('Êxito')}</dt>
         <dd>{craft.chance}%</dd>
       </div>}
       {craft.time != null && <div>
-        <dt>Tempo para craftar</dt>
+        <dt>{t('Tempo para craftar')}</dt>
         <dd>{formatLongTime(craft.time)}</dd>
       </div>}
       {craft.level != null && <div>
-        <dt>Nível craft</dt>
+        <dt>{t('Nível craft')}</dt>
         <dd>{craft.level}</dd>
       </div>}
       <div className="gear-craft-mats">
-        <dt>Materiais necessários</dt>
+        <dt>{t('Materiais necessários')}</dt>
         <dd>
           {craft.materials.map((m) => (
             <span key={m.name}>
               <img src={m.icon} alt="" width="18" height="18" />
-              <b>{m.qty}×</b> {m.name}
+              <b>{m.qty}×</b> {t(m.name)}
             </span>
           ))}
         </dd>
@@ -360,22 +362,22 @@ function GearCard({ item }) {
     <article className={`jewel gear ${collapsible ? 'jewel-craftable' : ''} ${open ? 'open' : ''}`}>
       <header className="jewel-head">
         <ItemIcon src={item.icon} name={item.name} className="jewel-icon" size={40} />
-        <h3 className={item.rarity === 'Mágico' ? 'gear-magic-name' : item.rarity === 'Superior' ? undefined : item.rarity ? 'gear-epic-name' : undefined}>{item.name}</h3>
+        <h3 className={item.rarity === 'Mágico' ? 'gear-magic-name' : item.rarity === 'Superior' ? undefined : item.rarity ? 'gear-epic-name' : undefined}>{t(item.name)}</h3>
       </header>
       <dl className="jewel-body">
         {item.armor && (
           <div className="jewel-damage">
-            <dt>Armadura:</dt>
+            <dt>{t('Armadura:')}</dt>
             <dd>{item.armor}</dd>
           </div>
         )}
         {item.damage && (
           <div className="jewel-damage">
-            <dt>Dano (+{item.damage.bonus}):</dt>
+            <dt>{t('Dano (+{n}):', { n: item.damage.bonus })}</dt>
             <dd className="gear-dmg">
               {(item.damage.parts ?? [[item.damage.icon, item.damage.value]]).map(([type, value]) => (
                 <span key={type + value}>
-                  <img src={`./joias/dano/${type}.png`} alt={type} width="12" height="15" />
+                  <img src={`./joias/dano/${type}.png`} alt={t(type)} width="12" height="15" />
                   {value}
                 </span>
               ))}
@@ -384,84 +386,84 @@ function GearCard({ item }) {
         )}
         {typeof item.resist === 'string' && (
           <div>
-            <dt>Resistências:</dt>
-            <dd>{item.resist}</dd>
+            <dt>{t('Resistências:')}</dt>
+            <dd>{t(item.resist)}</dd>
           </div>
         )}
         {Array.isArray(item.resist) && (
-          <div className="gear-res" aria-label="Resistências">
+          <div className="gear-res" aria-label={t('Resistências')}>
             {item.resist.map((r, i) => (
-              <span key={i} className={`gear-res-item res-${r.toLowerCase()}`} title={`${RES_TYPES[i]}: ${r}`}>
-                <img src={`./joias/dano/${RES_ICONS[i]}.png`} alt={RES_TYPES[i]} width="12" height="15" />
-                {r}
+              <span key={i} className={`gear-res-item res-${r.toLowerCase()}`} title={`${t(RES_TYPES[i])}: ${t(r)}`}>
+                <img src={`./joias/dano/${RES_ICONS[i]}.png`} alt={t(RES_TYPES[i])} width="12" height="15" />
+                {t(r)}
               </span>
             ))}
           </div>
         )}
         <div>
-          <dt>Categoria:</dt>
-          <dd>{item.category}</dd>
+          <dt>{t('Categoria:')}</dt>
+          <dd>{t(item.category)}</dd>
         </div>
         {item.speed && (
           <div>
-            <dt>Velocidade de ataque:</dt>
-            <dd>{item.speed}</dd>
+            <dt>{t('Velocidade de ataque:')}</dt>
+            <dd>{t(item.speed)}</dd>
           </div>
         )}
         {item.range && (
           <div>
-            <dt>Alcance:</dt>
+            <dt>{t('Alcance:')}</dt>
             <dd>{item.range}</dd>
           </div>
         )}
         {item.durability != null && (
           <div>
-            <dt>Durabilidade:</dt>
+            <dt>{t('Durabilidade:')}</dt>
             <dd>{item.durability}</dd>
           </div>
         )}
         <div>
-          <dt>Peso:</dt>
-          <dd>{item.weight}</dd>
+          <dt>{t('Peso:')}</dt>
+          <dd>{t(item.weight)}</dd>
         </div>
         {item.itemLevel != null && (
           <div>
-            <dt>Nível do item:</dt>
+            <dt>{t('Nível do item:')}</dt>
             <dd>{item.itemLevel}</dd>
           </div>
         )}
-        <div className="jewel-level">Requer {item.requires}</div>
+        <div className="jewel-level">{t('Requer {x}', { x: t(item.requires) })}</div>
       </dl>
-      {item.lore && <p className="jewel-lore">{item.lore}</p>}
+      {item.lore && <p className="jewel-lore">{t(item.lore)}</p>}
       {item.stats.length > 0 && (
         <ul className="jewel-stats">
           {item.stats.map((st) => (
             <li key={st.text} className={st.tone === 'bad' ? 'bad' : ''}>
-              {st.text}
+              {t(st.text)}
             </li>
           ))}
         </ul>
       )}
       {(item.socket || item.sockets || item.upgrades != null) && <p className="gear-slots">
         {item.sockets
-          ? `${item.sockets} encaixes vazios`
+          ? t('{n} encaixes vazios', { n: item.sockets })
           : item.socket
-          ? '1 encaixe vazio'
+          ? t('1 encaixe vazio')
           : item.upgrades
-            ? `${item.upgrades} níveis de melhoria`
-            : 'Sem níveis de melhoria'}
+            ? t('{n} níveis de melhoria', { n: item.upgrades })
+            : t('Sem níveis de melhoria')}
       </p>}
-      {item.rarity && item.rarity !== 'Superior' && <p className={`gear-rarity ${item.rarity === 'Mágico' ? 'magic' : ''}`}>{item.rarity}</p>}
+      {item.rarity && item.rarity !== 'Superior' && <p className={`gear-rarity ${item.rarity === 'Mágico' ? 'magic' : ''}`}>{t(item.rarity)}</p>}
       {(item.paintable || item.bound) && (
         <p className="gear-flags">
-          {item.paintable && <span>Pintável nos canais A, B</span>}
-          {item.bound && <span className="gear-bound">Vinculado à conta</span>}
+          {item.paintable && <span>{t('Pintável nos canais A, B')}</span>}
+          {item.bound && <span className="gear-bound">{t('Vinculado à conta')}</span>}
         </p>
       )}
       {item.craft && !collapsible && <CraftDetails craft={item.craft} />}
       {collapsible && (
         <button type="button" className="jewel-craft-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'Ocultar crafting' : 'Ver crafting'}
+          {open ? t('Ocultar crafting') : t('Ver crafting')}
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -471,12 +473,12 @@ function GearCard({ item }) {
         <div className="jewel-craft">
           <CraftDetails craft={item.craft} />
           <footer className="gear-cost">
-            <span>Custo</span>
+            <span>{t('Custo')}</span>
             <span className="gear-cost-values">
               {item.craft.costs.map((c) => (
                 <strong key={c.coin}>
                   <img src={c.coin} alt="" width="16" height="17" />
-                  {c.value.toLocaleString('pt-BR')}
+                  {c.value.toLocaleString(LOCALE)}
                 </strong>
               ))}
             </span>
@@ -485,12 +487,12 @@ function GearCard({ item }) {
       )}
       {(item.costs ?? (item.cost != null ? [{ coin: item.coin ?? './champion/moeda.png', value: item.cost }] : [])).length > 0 && (
         <footer className="gear-cost">
-          <span>Custo</span>
+          <span>{t('Custo')}</span>
           <span className="gear-cost-values">
             {(item.costs ?? [{ coin: item.coin ?? './champion/moeda.png', value: item.cost }]).map((c) => (
               <strong key={c.coin}>
                 <img src={c.coin} alt="" width="16" height="17" />
-                {c.value.toLocaleString('pt-BR')}
+                {c.value.toLocaleString(LOCALE)}
               </strong>
             ))}
           </span>
@@ -521,52 +523,52 @@ function JewelCard({ item }) {
         })}
       >
         <img src={item.icon} alt="" className="jewel-icon" width="40" height="40" loading="lazy" />
-        <h3 className={item.epic ? 'gear-epic-name' : undefined}>{item.name}</h3>
+        <h3 className={item.epic ? 'gear-epic-name' : undefined}>{t(item.name)}</h3>
       </header>
       <dl className="jewel-body">
         {item.damage && (
           <div className="jewel-damage">
-            <dt>Dano:</dt>
+            <dt>{t('Dano:')}</dt>
             <dd>
-              <img src={item.damage.icon} alt={item.damage.type} width="12" height="15" />
+              <img src={item.damage.icon} alt={t(item.damage.type)} width="12" height="15" />
               {item.damage.value}
             </dd>
           </div>
         )}
         <div>
-          <dt>Categoria:</dt>
-          <dd>{item.category}</dd>
+          <dt>{t('Categoria:')}</dt>
+          <dd>{t(item.category)}</dd>
         </div>
         <div>
-          <dt>Peso:</dt>
-          <dd>{item.weight}</dd>
+          <dt>{t('Peso:')}</dt>
+          <dd>{t(item.weight)}</dd>
         </div>
         {item.itemLevel != null && (
           <div>
-            <dt>Nível do item:</dt>
+            <dt>{t('Nível do item:')}</dt>
             <dd>{item.itemLevel}</dd>
           </div>
         )}
-        <div className="jewel-level">Requer Nível {item.level}</div>
+        <div className="jewel-level">{t('Requer Nível {n}', { n: item.level })}</div>
       </dl>
-      {item.lore && <p className="jewel-lore">{item.lore}</p>}
+      {item.lore && <p className="jewel-lore">{t(item.lore)}</p>}
       <ul className="jewel-stats">
         {item.stats.map((st) => (
           <li key={st.text} className={st.tone === 'bad' ? 'bad' : ''}>
-            {st.text}
+            {t(st.text)}
           </li>
         ))}
       </ul>
       {item.price && (
         <footer className="gear-cost">
-          <span>Preço</span>
+          <span>{t('Preço')}</span>
           <strong className="gold-price">{item.price} gold</strong>
         </footer>
       )}
-      {item.epic && <p className="gear-rarity">Épico</p>}
+      {item.epic && <p className="gear-rarity">{t('Épico')}</p>}
       {canCraft && (
         <button type="button" className="jewel-craft-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'Ocultar crafting' : 'Ver crafting'}
+          {open ? t('Ocultar crafting') : t('Ver crafting')}
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -576,12 +578,12 @@ function JewelCard({ item }) {
         <div className="jewel-craft">
           <CraftDetails craft={item.craft} />
           <footer className="gear-cost">
-            <span>Custo</span>
+            <span>{t('Custo')}</span>
             <span className="gear-cost-values">
               {item.craft.costs.map((c) => (
                 <strong key={c.coin}>
                   <img src={c.coin} alt="" width="16" height="17" />
-                  {c.value.toLocaleString('pt-BR')}
+                  {c.value.toLocaleString(LOCALE)}
                 </strong>
               ))}
             </span>
@@ -615,7 +617,7 @@ function RecipeItem({ recipe, open, onToggle }) {
         onClick={onToggle}
       >
         <ItemIcon src={icon} name={recipe.name} className="recipe-icon" size={36} />
-        <span className="recipe-name">{recipe.name}</span>
+        <span className="recipe-name">{t(recipe.name)}</span>
         <svg className="recipe-chevron" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -626,7 +628,7 @@ function RecipeItem({ recipe, open, onToggle }) {
           <div className="recipe-panel">
             <dl className="recipe-stats">
               <div>
-                <dt>Probabilidade de êxito</dt>
+                <dt>{t('Probabilidade de êxito')}</dt>
                 <dd>
                   <span className="recipe-chance">{recipe.chance}%</span>
                   <span className="recipe-bar" aria-hidden="true">
@@ -635,7 +637,7 @@ function RecipeItem({ recipe, open, onToggle }) {
                 </dd>
               </div>
               <div>
-                <dt>Tempo para craftar</dt>
+                <dt>{t('Tempo para craftar')}</dt>
                 <dd>
                   <span className="recipe-time">{formatCraftTime(recipe.time)}</span>
                   <span className="recipe-time-game">{formatGameTime(recipe.time)}</span>
@@ -643,13 +645,13 @@ function RecipeItem({ recipe, open, onToggle }) {
               </div>
             </dl>
             <div className="recipe-materials">
-              <span className="recipe-label">Materiais necessários</span>
+              <span className="recipe-label">{t('Materiais necessários')}</span>
               <ul>
                 {recipe.materials.map((m) => (
                   <li key={m.name}>
                     <ItemIcon src={m.icon} name={m.name} className="recipe-mat-icon" size={28} />
                     <span className="recipe-qty">{m.qty}×</span>
-                    <span>{m.name}</span>
+                    <span>{t(m.name)}</span>
                   </li>
                 ))}
               </ul>
@@ -682,44 +684,44 @@ function groupBySection(items) {
 /** Abas internas de uma seção de Items (ex.: Jóias → Warmaster → Alsius/Ignis/Syrtis) */
 function ItemTopics({ section, topic, group }) {
   const navRef = useRef(null)
-  const t = section.topics.find((x) => x.id === topic) ?? section.topics[0]
+  const tp = section.topics.find((x) => x.id === topic) ?? section.topics[0]
   // no celular as abas podem passar da largura: rola até a aba ativa
   useEffect(() => {
     const nav = navRef.current
     const active = nav?.querySelector('.topicnav-item.active')
     if (nav && active) nav.scrollTo({ left: active.offsetLeft - nav.clientWidth / 2 + active.offsetWidth / 2 })
-  }, [t.id])
-  const g = t.items
-    ? { id: t.id, items: t.items, color: t.color ?? '#c08bff' }
-    : (t.groups?.find((x) => x.id === group) ?? t.groups?.find((x) => x.items) ?? t.groups?.[0])
+  }, [tp.id])
+  const g = tp.items
+    ? { id: tp.id, items: tp.items, color: tp.color ?? '#c08bff' }
+    : (tp.groups?.find((x) => x.id === group) ?? tp.groups?.find((x) => x.items) ?? tp.groups?.[0])
   const href = (...parts) => '#' + ['items', section.id, ...parts].join('/')
   return (
     <>
-      <nav ref={navRef} className="topicnav" aria-label={`Tópicos de ${section.label}`}>
+      <nav ref={navRef} className="topicnav" aria-label={t('Tópicos de {x}', { x: t(section.label) })}>
         {section.topics.map((x) => (
           <a
             key={x.id}
             href={href(x.id)}
-            className={`topicnav-item ${x.id === t.id ? 'active' : ''}`}
-            aria-current={x.id === t.id ? 'page' : undefined}
+            className={`topicnav-item ${x.id === tp.id ? 'active' : ''}`}
+            aria-current={x.id === tp.id ? 'page' : undefined}
           >
-            {x.label}
+            {t(x.label)}
           </a>
         ))}
       </nav>
 
-      {t.groups && (
-        <nav className="groupnav" aria-label={`${t.label} por ${section.id === 'joias' ? 'reino' : 'classe'}`}>
-          {t.groups.map((x) => (
+      {tp.groups && (
+        <nav className="groupnav" aria-label={section.id === 'joias' ? t('{x} por reino', { x: t(tp.label) }) : t('{x} por classe', { x: t(tp.label) })}>
+          {tp.groups.map((x) => (
             <a
               key={x.id}
-              href={href(t.id, x.id)}
+              href={href(tp.id, x.id)}
               className={`groupnav-item ${x.id === g.id ? 'active' : ''}`}
               style={{ '--group-color': x.color }}
               aria-current={x.id === g.id ? 'page' : undefined}
             >
               <span className="groupnav-dot" />
-              {x.label}
+              {t(x.label)}
             </a>
           ))}
         </nav>
@@ -729,17 +731,17 @@ function ItemTopics({ section, topic, group }) {
         <section key={g.id} className="info-section" style={{ '--group-color': g.color }}>
           {g.set && (
             <div className="set-bonus">
-              <span className="set-bonus-title">{g.setTitle ?? 'Bônus com o conjunto Champion completo'}</span>
+              <span className="set-bonus-title">{t(g.setTitle ?? 'Bônus com o conjunto Champion completo')}</span>
               <ul>
                 {g.set.map((x) => (
-                  <li key={x}>{x}</li>
+                  <li key={x}>{t(x)}</li>
                 ))}
               </ul>
             </div>
           )}
           {groupBySection(g.items).map(([label, list]) => (
             <div key={label ?? 'all'} className="item-subsection">
-              {label && <h2 className="item-subsection-title">{label}</h2>}
+              {label && <h2 className="item-subsection-title">{t(label)}</h2>}
               <div className="jewel-grid">
                 {list.map((item) =>
                   section.id === 'joias' && !item.gear ? (
@@ -754,8 +756,8 @@ function ItemTopics({ section, topic, group }) {
         </section>
       ) : (
         <div key={g?.id} className="info-empty info-section">
-          <strong>{g ? `${t.label} · ${g.label}` : t.label}</strong>
-          <span>Em breve</span>
+          <strong>{g ? `${t(tp.label)} · ${t(g.label)}` : t(tp.label)}</strong>
+          <span>{t('Em breve')}</span>
         </div>
       )}
     </>
@@ -768,7 +770,7 @@ function ItemsView({ section, topic, group }) {
 
   if (!current) {
     return (
-      <nav className="nav-list" aria-label="Items">
+      <nav className="nav-list" aria-label={t('Items')}>
         {ITEM_SECTIONS.map((x) => (
           <a key={x.id} className="nav-row" href={`#items/${x.id}`}>
             <span className="nav-row-icon">
@@ -777,8 +779,8 @@ function ItemsView({ section, topic, group }) {
               </svg>
             </span>
             <span className="nav-row-text">
-              <strong>{x.label}</strong>
-              <span>{x.desc}</span>
+              <strong>{t(x.label)}</strong>
+              <span>{t(x.desc)}</span>
             </span>
             {navChevron}
           </a>
@@ -793,9 +795,9 @@ function ItemsView({ section, topic, group }) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m15 6-6 6 6 6" />
         </svg>
-        Items
+        {t('Items')}
       </a>
-      <h1 className="item-page-title">{current.label}</h1>
+      <h1 className="item-page-title">{t(current.label)}</h1>
 
       {current.topics ? (
         <ItemTopics section={current} topic={topic} group={group} />
@@ -804,8 +806,8 @@ function ItemsView({ section, topic, group }) {
           <svg viewBox="0 0 24 24" aria-hidden="true">
             {current.icon}
           </svg>
-          <strong>{current.label}</strong>
-          <span>Em breve</span>
+          <strong>{t(current.label)}</strong>
+          <span>{t('Em breve')}</span>
         </div>
       )}
     </section>
@@ -822,7 +824,7 @@ function CalculatorPage() {
         </svg>
         Crafting
       </a>
-      <h1 className="item-page-title">Calculadora de materiais</h1>
+      <h1 className="item-page-title">{t('Calculadora de materiais')}</h1>
       <CraftCalculator />
     </section>
   )
@@ -848,8 +850,8 @@ function CraftingView() {
           </svg>
         </span>
         <span className="calc-toggle-text">
-          <strong>Calculadora de materiais</strong>
-          <span>Quanto falta para chegar a Xymerald</span>
+          <strong>{t('Calculadora de materiais')}</strong>
+          <span>{t('Quanto falta para chegar a Xymerald')}</span>
         </span>
         {navChevron}
       </a>
@@ -876,7 +878,7 @@ function RecipeBook({ openIds, toggle }) {
   const group = CRAFTING_GROUPS.find((g) => g.id === groupId) ?? CRAFTING_GROUPS[0]
   return (
     <section className="crafting-group">
-      <div className="rb-tabs" role="tablist" aria-label="Tipo de receita">
+      <div className="rb-tabs" role="tablist" aria-label={t('Tipo de receita')}>
         {CRAFTING_GROUPS.map((g) => (
           <button
             key={g.id}
@@ -886,14 +888,14 @@ function RecipeBook({ openIds, toggle }) {
             className={`rb-tab ${g.id === group.id ? 'on' : ''}`}
             onClick={() => setGroupId(g.id)}
           >
-            {g.id === 'aprimoramentos' ? 'Aprimoramentos' : g.label}
+            {g.id === 'aprimoramentos' ? t('Aprimoramentos') : t(g.label)}
             <span className="rb-count">{g.recipes.length}</span>
           </button>
         ))}
       </div>
       {byLevel(group.recipes).map(([level, recipes]) => (
         <div key={`${group.id}-${level}`} className="rb-block">
-          {level !== null && <h3 className="rb-level">Nível {level}</h3>}
+          {level !== null && <h3 className="rb-level">{t('Nível {n}', { n: level })}</h3>}
           <ul className="recipe-list rb-list">
             {recipes.map((r) => (
               <RecipeItem key={r.id} recipe={r} open={openIds.has(r.id)} onToggle={() => toggle(r.id)} />
@@ -930,7 +932,7 @@ function InfoView({ section, topic, group, onSection }) {
       </nav>
 
       {current.topics && (
-        <nav className="topicnav" aria-label={`Tópicos de ${current.label}`}>
+        <nav className="topicnav" aria-label={t('Tópicos de {x}', { x: t(current.label) })}>
           {current.topics.map((t) => (
             <button
               key={t.id}
@@ -1008,25 +1010,25 @@ function TabBar({ active, onChange, audrOpen }) {
     <nav
       ref={navRef}
       className="tabbar"
-      aria-label="Navegação principal"
+      aria-label={t('Navegação principal')}
       style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
     >
       {pill && (
         <span className="tab-pill" aria-hidden="true" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} />
       )}
-      {tabs.map((t) => (
+      {tabs.map((tab) => (
         <button
-          key={t.id}
+          key={tab.id}
           type="button"
-          className={`tab ${active === t.id ? 'active' : ''}`}
-          aria-current={active === t.id ? 'page' : undefined}
-          aria-label={t.label}
-          onClick={() => onChange(t.id)}
+          className={`tab ${active === tab.id ? 'active' : ''}`}
+          aria-current={active === tab.id ? 'page' : undefined}
+          aria-label={t(tab.label)}
+          onClick={() => onChange(tab.id)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            {t.icon}
+            {tab.icon}
           </svg>
-          <span className="tab-label">{t.label}</span>
+          <span className="tab-label">{t(tab.label)}</span>
         </button>
       ))}
     </nav>
@@ -1042,25 +1044,25 @@ const logsIcon = (
 
 function agoShort(ms) {
   const m = Math.max(0, Math.floor(ms / 60_000))
-  if (m < 1) return 'agora'
-  if (m < 60) return `há ${m} min`
+  if (m < 1) return t('agora')
+  if (m < 60) return t('há {n} min', { n: m })
   const h = Math.floor(m / 60)
-  return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} d`
+  return h < 24 ? t('há {n} h', { n: h }) : t('há {n} d', { n: Math.floor(h / 24) })
 }
 
 const shortWhenFmt = (timeZone) =>
-  new Intl.DateTimeFormat('pt-BR', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit' })
+  new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const localShort = shortWhenFmt(undefined)
 const brtShort = shortWhenFmt('America/Sao_Paulo')
 const shortWhen = (fmt, ms) => {
-  const t = fmt.format(new Date(ms)).replace(/[.,]/g, '')
-  return t.charAt(0).toUpperCase() + t.slice(1)
+  const s = fmt.format(new Date(ms)).replace(/[.,]/g, '')
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-const brtHour = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+const brtHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const hourLabel = (ms) => {
   const [h, m] = brtHour.format(new Date(ms)).split(':')
-  return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`
+  return hourText(h, m)
 }
 
 const swordsIcon = (
@@ -1080,12 +1082,12 @@ function BzCard({ now }) {
     <a
       className={`hd-card bz ${active ? 'on' : ''}`}
       href="#inicio/bz"
-      aria-label="Ver todos os horários da Battlezone"
+      aria-label={t('Ver todos os horários da Battlezone')}
       style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}
     >
       <div className="bz-main">
         <span className="hd-kicker">
-          Battlezone <span className="bz-pill">{active ? 'Ativa' : 'Fechada'}</span>
+          Battlezone <span className="bz-pill">{active ? t('Ativa') : t('Fechada')}</span>
         </span>
         <div className="hd-who">
           <span className="bz-icon">{swordsIcon}</span>
@@ -1093,16 +1095,16 @@ function BzCard({ now }) {
             <strong>Team Deathmatch</strong>
             <span>
               {active
-                ? `termina às ${hourLabel(current.end)}`
-                : `abre ${nextIsToday ? 'hoje' : shortWhen(brtShort, next.start).split(' ')[0]} às ${hourLabel(next.start)}`}
+                ? t('termina às {h}', { h: hourLabel(current.end) })
+                : t('abre {d} às {h}', { d: nextIsToday ? t('hoje') : shortWhen(brtShort, next.start).split(' ')[0], h: hourLabel(next.start) })}
             </span>
           </div>
         </div>
         <RollingText text={formatDuration(target - now)} className="hd-time" />
-        <span className="hd-at">{active ? 'para terminar' : 'para abrir'} · BRT</span>
+        <span className="hd-at">{active ? t('para terminar') : t('para abrir')} · BRT</span>
       </div>
       <div className="bz-today">
-        <span className="bz-today-label">Hoje</span>
+        <span className="bz-today-label">{t('Hoje')}</span>
         <ul>
           {today.map((w) => {
             const state = now >= w.end ? 'past' : now >= w.start ? 'live' : w.start === next?.start ? 'next' : ''
@@ -1112,7 +1114,7 @@ function BzCard({ now }) {
               </li>
             )
           })}
-          {!today.length && <li className="past">sem BZ</li>}
+          {!today.length && <li className="past">{t('sem BZ')}</li>}
         </ul>
       </div>
     </a>
@@ -1144,20 +1146,20 @@ function BzPage({ now }) {
   }
   const { active, current, next } = bzStatus(now)
   const week = bzWeek(now, zone.tz)
-  const hourFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, hour: '2-digit', minute: '2-digit' })
+  const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: zone.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const hour = (ms) => {
     const [h, m] = hourFmt.format(new Date(ms)).split(':')
-    return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`
+    return hourText(h, m)
   }
-  const longDayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, weekday: 'long' })
+  const longDayFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: zone.tz, weekday: 'long' })
   const dayLabel = (ms, i) => {
-    if (i === 0) return 'Hoje'
-    if (i === 1) return 'Amanhã'
-    const t = longDayFmt.format(new Date(ms)).replace('-feira', '')
-    return t.charAt(0).toUpperCase() + t.slice(1)
+    if (i === 0) return t('Hoje')
+    if (i === 1) return t('Amanhã')
+    const s = longDayFmt.format(new Date(ms)).replace('-feira', '')
+    return s.charAt(0).toUpperCase() + s.slice(1)
   }
-  const dateFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, day: '2-digit', month: '2-digit' })
-  const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: zone.tz, weekday: 'short' })
+  const dateFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: zone.tz, day: '2-digit', month: '2-digit' })
+  const weekdayFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: zone.tz, weekday: 'short' })
 
   return (
     <section className="item-page bzp">
@@ -1165,7 +1167,7 @@ function BzPage({ now }) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m15 6-6 6 6 6" />
         </svg>
-        Início
+        {t('Início')}
       </a>
       <h1 className="item-page-title">Battlezone</h1>
 
@@ -1173,19 +1175,19 @@ function BzPage({ now }) {
         <span className="bz-icon">{swordsIcon}</span>
         <div className="bzp-status-text">
           <span className="hd-kicker">
-            Team Deathmatch <span className="bz-pill">{active ? 'Ativa' : 'Fechada'}</span>
+            Team Deathmatch <span className="bz-pill">{active ? t('Ativa') : t('Fechada')}</span>
           </span>
           <strong>
-            {active ? `Termina às ${hour(current.end)}` : `Abre ${weekdayFmt.format(new Date(next.start)).replace('.', '')} às ${hour(next.start)}`}
+            {active ? t('Termina às {h}', { h: hour(current.end) }) : t('Abre {d} às {h}', { d: weekdayFmt.format(new Date(next.start)).replace('.', ''), h: hour(next.start) })}
           </strong>
         </div>
         <RollingText text={formatDuration((active ? current.end : next.start) - now)} className="bzp-count" />
       </div>
 
-      <div className="bzp-zones" role="group" aria-label="Fuso dos horários">
+      <div className="bzp-zones" role="group" aria-label={t('Fuso dos horários')}>
         {BZ_ZONES.map((z) => (
           <button key={z.id} type="button" className={`lwl-chip ${z.id === zoneId ? 'on' : ''}`} aria-pressed={z.id === zoneId} onClick={() => pick(z.id)}>
-            {z.label}
+            {t(z.label)}
           </button>
         ))}
       </div>
@@ -1206,8 +1208,8 @@ function BzPage({ now }) {
                 return (
                   <span key={w.start} className={`bzp-slot ${state}`}>
                     {hour(w.start)}–{hour(w.end)}
-                    {state === 'live' && <em>agora</em>}
-                    {state === 'next' && <em>próxima</em>}
+                    {state === 'live' && <em>{t('agora')}</em>}
+                    {state === 'next' && <em>{t('próxima')}</em>}
                   </span>
                 )
               })}
@@ -1215,7 +1217,7 @@ function BzPage({ now }) {
           </li>
         ))}
       </ul>
-      <p className="wp-note bzp-note">Calendário do Team Deathmatch conforme o jogo (horários em UTC, convertidos para o fuso escolhido).</p>
+      <p className="wp-note bzp-note">{t('Calendário do Team Deathmatch conforme o jogo (horários em UTC, convertidos para o fuso escolhido).')}</p>
     </section>
   )
 }
@@ -1227,7 +1229,7 @@ function HomeTimers({ first, now }) {
   return (
     <div className="hd-duo">
       <a className={`hd-card ${soon ? 'soon' : ''}`} href="#epicos" style={{ '--realm-color': first.boss.color }}>
-        <span className="hd-kicker">Próximo épico</span>
+        <span className="hd-kicker">{t('Próximo épico')}</span>
         <div className="hd-who">
           <img src={first.boss.icon} alt="" width="34" height="34" />
           <div>
@@ -1241,16 +1243,16 @@ function HomeTimers({ first, now }) {
         </span>
       </a>
       <div className="hd-card xy" style={{ '--realm-color': '#5ee0c1' }}>
-        <span className="hd-kicker">Reset do minério</span>
+        <span className="hd-kicker">{t('Reset do minério')}</span>
         <div className="hd-who">
           <img src="./xymerald.png" alt="" width="34" height="34" />
           <div>
             <strong>Xymerald</strong>
-            <span>minério</span>
+            <span>{t('minério')}</span>
           </div>
         </div>
         <RollingText text={formatDuration(resetAt - now)} className="hd-time" />
-        <span className="hd-at" title={`${formatBrasilia(resetAt)} (horário de Brasília)`}>
+        <span className="hd-at" title={`${formatBrasilia(resetAt)} (${t('horário de Brasília')})`}>
           {shortWhen(brtShort, resetAt)} · BRT
         </span>
       </div>
@@ -1275,11 +1277,11 @@ function LogsLink({ monitor, now }) {
       </span>
       <span className="calc-toggle-text">
         <strong>
-          Logs da guerra <span className={`logs-dot ${live ? '' : 'off'}`} aria-label={live ? 'ao vivo' : 'monitor offline'} />
+          {t('Logs da guerra')} <span className={`logs-dot ${live ? '' : 'off'}`} aria-label={live ? t('ao vivo') : t('monitor offline')} />
         </strong>
         <span>
-          {today} {today === 1 ? 'evento' : 'eventos'} hoje
-          {last ? ` · último ${agoShort(now - last)}` : ''}
+          {today === 1 ? t('1 evento hoje') : t('{n} eventos hoje', { n: today })}
+          {last ? ` · ${t('último {x}', { x: agoShort(now - last) })}` : ''}
         </span>
       </span>
       {navChevron}
@@ -1295,14 +1297,14 @@ function LogsPage({ monitor, now }) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m15 6-6 6 6 6" />
         </svg>
-        Início
+        {t('Início')}
       </a>
       {monitor ? (
         <LocalWarLog now={now} monitor={monitor} />
       ) : (
         <>
-          <h1 className="item-page-title">Logs da guerra</h1>
-          <p className="wp-note">Carregando os eventos do monitor…</p>
+          <h1 className="item-page-title">{t('Logs da guerra')}</h1>
+          <p className="wp-note">{t('Carregando os eventos do monitor…')}</p>
         </>
       )}
     </section>
@@ -1358,6 +1360,9 @@ export default function App() {
   return (
     <div className="app">
       <EmberBackground color={tab === 'inicio' ? rows[0].boss.color : '#ffa565'} />
+      <div className="lang-bar">
+        <LangSwitch />
+      </div>
       <main key={tab} className={`view view-${dirRef.current}`}>
         {tab === 'inicio' && <HomeView
             rows={rows}
@@ -1391,7 +1396,7 @@ export default function App() {
 
       {(tab === 'inicio' || tab === 'epicos') && (
         <footer className="foot">
-          Horários no fuso do seu dispositivo · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          {t('Horários no fuso do seu dispositivo')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
         </footer>
       )}
 

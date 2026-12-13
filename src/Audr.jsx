@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AUDR_SPAWNS, nearestSpawn } from './audrSpawns.js'
+import { t, tb, LOCALE } from './i18n.js'
 
 const MIN_ZOOM = 1
 const MAX_ZOOM = 6
@@ -107,7 +108,7 @@ function usePanZoom(ref) {
 
 const POLL_MS = 5000
 const RATIO = 1278 / 1425
-const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
+const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' })
 const NAME_KEY = 'regnum-br:audr-name'
 const loadName = () => {
   try {
@@ -116,7 +117,8 @@ const loadName = () => {
     return ''
   }
 }
-const when = new Intl.DateTimeFormat('pt-BR', {
+const when = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: 'h23',
   weekday: 'long',
   day: '2-digit',
   month: '2-digit',
@@ -146,7 +148,7 @@ export default function Audr() {
       const data = await res.json()
       setState((s) => ({ ...s, loading: false, mark: data.mark, persistent: data.persistent, end: data.end, error: null }))
     } catch {
-      setState((s) => ({ ...s, loading: false, error: 'Sem conexão com o servidor. Tentando de novo…' }))
+      setState((s) => ({ ...s, loading: false, error: t('Sem conexão com o servidor. Tentando de novo…') }))
     }
   }, [])
 
@@ -195,7 +197,7 @@ export default function Audr() {
         body: JSON.stringify({ ...pending, name: name.trim() }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Não foi possível salvar.')
+      if (!res.ok) throw new Error(t(data.error || 'Não foi possível salvar.'))
       setState((s) => ({ ...s, mark: data.mark, error: null }))
       setPending(null)
     } catch (err) {
@@ -214,13 +216,13 @@ export default function Audr() {
           <h1 className="audr-title">Audr</h1>
           <p className="audr-sub">
             {state.loading
-              ? 'Carregando…'
+              ? t('Carregando…')
               : mark
-                ? `Marcado por ${mark.name ?? 'alguém'} às ${time.format(new Date(mark.at))}`
-                : 'Nenhuma marcação ainda. Toque no ponto amarelo onde o Audr apareceu.'}
+                ? t('Marcado por {name} às {time}', { name: mark.name ?? t('alguém'), time: time.format(new Date(mark.at)) })
+                : t('Nenhuma marcação ainda. Toque no ponto amarelo onde o Audr apareceu.')}
           </p>
         </div>
-        {state.end && <span className="audr-until">Aberto até {when.format(new Date(state.end))}</span>}
+        {state.end && <span className="audr-until">{t('Aberto até {x}', { x: when.format(new Date(state.end)) })}</span>}
       </div>
 
       <div
@@ -235,7 +237,7 @@ export default function Audr() {
           className={`audr-layer ${mark ? 'has-mark' : ''}`}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, '--inv': 1 / view.s }}
         >
-          <img src="./audr/mapa.jpg" alt="Mapa do Audr" draggable="false" />
+          <img src="./audr/mapa.jpg" alt={t('Mapa do Audr')} draggable="false" />
           {AUDR_SPAWNS.map(([sx, sy]) => {
             const taken = mark && Math.abs(mark.x - sx) < 0.002 && Math.abs(mark.y - sy) < 0.002
             const chosen = pending && pending.x === sx && pending.y === sy
@@ -246,26 +248,26 @@ export default function Audr() {
           {mark && (
             <div key={mark.at} className="audr-mark" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}>
               <span className="audr-ripple" aria-hidden="true" />
-              <img className="audr-face" src="./audr/audr-pin.png" alt="Audr marcado aqui" width="160" height="160" draggable="false" />
+              <img className="audr-face" src="./audr/audr-pin.png" alt={t('Audr marcado aqui')} width="160" height="160" draggable="false" />
               <span className="audr-label">
-                <b>{mark.name ?? 'Alguém'}</b> · {time.format(new Date(mark.at))}
+                <b>{mark.name ?? t('Alguém')}</b> · {time.format(new Date(mark.at))}
               </span>
             </div>
           )}
           {pending && (
-            <span className="audr-pin pending" style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }} aria-label="Nova marcação" />
+            <span className="audr-pin pending" style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }} aria-label={t('Nova marcação')} />
           )}
         </div>
 
         <div className="audr-zoom" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" aria-label="Aproximar" onClick={() => pz.zoomBy(1.5)} disabled={view.s >= MAX_ZOOM}>
+          <button type="button" aria-label={t('Aproximar')} onClick={() => pz.zoomBy(1.5)} disabled={view.s >= MAX_ZOOM}>
             +
           </button>
-          <button type="button" aria-label="Afastar" onClick={() => pz.zoomBy(1 / 1.5)} disabled={view.s <= MIN_ZOOM}>
+          <button type="button" aria-label={t('Afastar')} onClick={() => pz.zoomBy(1 / 1.5)} disabled={view.s <= MIN_ZOOM}>
             −
           </button>
           {view.s > 1 && (
-            <button type="button" aria-label="Ver mapa inteiro" className="reset" onClick={pz.reset}>
+            <button type="button" aria-label={t('Ver mapa inteiro')} className="reset" onClick={pz.reset}>
               ⤢
             </button>
           )}
@@ -273,32 +275,32 @@ export default function Audr() {
       </div>
 
       {pending && (
-        <form ref={formRef} className="audr-confirm" onSubmit={confirm} aria-label="Confirmar marcação">
+        <form ref={formRef} className="audr-confirm" onSubmit={confirm} aria-label={t('Confirmar marcação')}>
           <span className="audr-confirm-title">
-            {mark ? 'Substituir a marcação atual por esta posição?' : 'Marcar esta posição para todos?'}
+            {mark ? t('Substituir a marcação atual por esta posição?') : t('Marcar esta posição para todos?')}
           </span>
           <label className="audr-field">
-            <span>Seu nome</span>
+            <span>{t('Seu nome')}</span>
             <input
               type="text"
               value={name}
               maxLength={24}
               required
               autoFocus={!name}
-              placeholder="Ex.: Nayru"
+              placeholder={t('Ex.: Nayru')}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
           <div className="audr-field">
-            <span>Horário da marcação</span>
-            <strong>{time.format(new Date(now))} (Brasília)</strong>
+            <span>{t('Horário da marcação')}</span>
+            <strong>{time.format(new Date(now))} ({t('Brasília')})</strong>
           </div>
           <div className="audr-actions">
             <button type="button" className="audr-btn ghost" onClick={() => setPending(null)} disabled={saving}>
-              Cancelar
+              {t('Cancelar')}
             </button>
             <button type="submit" className="audr-btn" disabled={saving || !name.trim()}>
-              {saving ? 'Salvando…' : 'Confirmar'}
+              {saving ? t('Salvando…') : t('Confirmar')}
             </button>
           </div>
         </form>
@@ -307,7 +309,7 @@ export default function Audr() {
       {state.error && <p className="audr-error">{state.error}</p>}
       {!state.persistent && !state.loading && (
         <p className="audr-error">
-          Banco de dados não configurado: a marcação ainda não é compartilhada entre os usuários.
+          {t('Banco de dados não configurado: a marcação ainda não é compartilhada entre os usuários.')}
         </p>
       )}
       <AudrInfo />
@@ -320,57 +322,54 @@ function AudrInfo() {
   return (
     <div className="audr-info">
       <section className="audr-info-block">
-        <h2>Audr — Mercador de Moedas Regnum</h2>
+        <h2>{t('Audr — Mercador de Moedas Regnum')}</h2>
         <p>
-          O Audr é um mercador que aparece no mapa e vende itens especiais (como montarias) em troca de Moedas Regnum.
-          O que você pode comprar depende da sua reputação, medida em Pontos do Reino. Os itens da loja mudam toda
-          semana.
+          {t('O Audr é um mercador que aparece no mapa e vende itens especiais (como montarias) em troca de Moedas Regnum. O que você pode comprar depende da sua reputação, medida em Pontos do Reino. Os itens da loja mudam toda semana.')}
         </p>
       </section>
 
       <section className="audr-info-block">
-        <h3>Como liberar os Tiers</h3>
-        <p>Você ganha Pontos do Reino matando jogadores inimigos. Quanto mais pontos, mais itens ficam liberados:</p>
+        <h3>{t('Como liberar os Tiers')}</h3>
+        <p>{t('Você ganha Pontos do Reino matando jogadores inimigos. Quanto mais pontos, mais itens ficam liberados:')}</p>
         <ul className="audr-tiers">
           <li>
             <span>Tier 1</span>
-            <strong>200 pontos</strong>
+            <strong>{t('{n} pontos', { n: 200 })}</strong>
           </li>
           <li>
             <span>Tier 2</span>
-            <strong>300 pontos</strong>
+            <strong>{t('{n} pontos', { n: 300 })}</strong>
           </li>
           <li>
             <span>Tier 3</span>
-            <strong>750 pontos</strong>
+            <strong>{t('{n} pontos', { n: 750 })}</strong>
           </li>
         </ul>
         <p className="audr-info-warn">
-          Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as
-          kills não somam para o Audr.
+          {tb('Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.')}
         </p>
       </section>
 
       <section className="audr-info-block">
-        <h3>Os pontos são por personagem</h3>
-        <p>Os pontos não somam na conta: cada personagem tem os seus.</p>
+        <h3>{t('Os pontos são por personagem')}</h3>
+        <p>{t('Os pontos não somam na conta: cada personagem tem os seus.')}</p>
         <p className="audr-info-tip">
-          <b>Dica:</b> escolha um único personagem e foque nele no fim de semana para chegar aos 750 mais rápido.
+          {tb('<b>Dica:</b> escolha um único personagem e foque nele no fim de semana para chegar aos 750 mais rápido.')}
         </p>
       </section>
 
       <section className="audr-info-block">
-        <h3>Salvaguardar item</h3>
-        <p>O botão Salvaguardar da loja também só libera com 750 pontos (Tier 3).</p>
+        <h3>{t('Salvaguardar item')}</h3>
+        <p>{t('O botão Salvaguardar da loja também só libera com 750 pontos (Tier 3).')}</p>
       </section>
 
       <section className="audr-info-block">
-        <h3>Onde o Audr aparece</h3>
-        <p>Ele surge em locais pré-definidos do mapa. Os possíveis pontos estão marcados na imagem abaixo.</p>
+        <h3>{t('Onde o Audr aparece')}</h3>
+        <p>{t('Ele surge em locais pré-definidos do mapa. Os possíveis pontos estão marcados na imagem abaixo.')}</p>
         <img
           className="audr-spawns"
           src="./audr/locais.webp"
-          alt="Mapa com os possíveis locais onde o Audr aparece"
+          alt={t('Mapa com os possíveis locais onde o Audr aparece')}
           width="1278"
           height="1425"
           loading="lazy"

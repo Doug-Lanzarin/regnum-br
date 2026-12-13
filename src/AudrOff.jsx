@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { audrWindow } from './audrWindow.js'
+import { t, tb, LOCALE } from './i18n.js'
+import LangSwitch from './LangSwitch.jsx'
 
-const when = new Intl.DateTimeFormat('pt-BR', {
+const when = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: 'h23',
   weekday: 'long',
   day: '2-digit',
   month: '2-digit',
@@ -43,6 +46,9 @@ export default function AudrOff() {
 
   return (
     <main className="audr-off">
+      <div className="lang-bar">
+        <LangSwitch />
+      </div>
       <div className="audr-snow" aria-hidden="true">
         {SNOW.map((f, i) => (
           <span
@@ -61,24 +67,22 @@ export default function AudrOff() {
       </div>
       <div className="audr-off-card">
         <div className="audr-off-figure">
-          <img src="./audr/audr-npc.png" alt="Audr, Regnum Coins Merchant" className="audr-off-npc" width="512" height="996" />
+          <img src="./audr/audr-npc.png" alt={t('Audr, mercador de Moedas Regnum')} className="audr-off-npc" width="512" height="996" />
           <span className="audr-eye" style={{ left: '44.7%' }} aria-hidden="true" />
           <span className="audr-eye" style={{ left: '53.3%' }} aria-hidden="true" />
         </div>
         <span className="audr-off-badge">
           <span className="audr-off-dot" /> Offline
         </span>
-        <h1>O Audr está off</h1>
-        <p>
-          O mapa do Audr fica disponível de <b>sexta às 12:00</b> até <b>domingo às 16:00</b> (horário de Brasília).
-        </p>
+        <h1>{t('O Audr está off')}</h1>
+        <p>{tb('O mapa do Audr fica disponível de <b>sexta às 12:00</b> até <b>domingo às 16:00</b> (horário de Brasília).')}</p>
         <div className="audr-off-next">
-          <span>Abre em</span>
+          <span>{t('Abre em')}</span>
           <strong>{countdown(w.nextStart - now)}</strong>
           <small>{when.format(new Date(w.nextStart))}</small>
         </div>
         <a className="audr-btn audr-off-home" href="/">
-          Ir para o início
+          {t('Ir para o início')}
         </a>
       </div>
     </main>

@@ -1,6 +1,8 @@
 // Mesma regra do Regnum Warlords (toolCountersEngine.ts):
 // o Xymerald reseta a cada 23 horas, a partir de um reset confirmado.
 // Como 23h não divide o dia, o horário do reset "anda" a cada ciclo — é esperado.
+import { LOCALE } from './i18n.js'
+
 const HOUR_MS = 60 * 60 * 1000
 
 export const XYMERALD_RESET_INTERVAL_MS = 23 * HOUR_MS
@@ -19,7 +21,8 @@ export function nextXymeraldReset(now) {
 }
 
 // O horário é sempre mostrado em Brasília, igual ao Warlords
-const brasiliaFmt = new Intl.DateTimeFormat('pt-BR', {
+const brasiliaFmt = new Intl.DateTimeFormat(LOCALE, {
+  hourCycle: 'h23',
   weekday: 'short',
   day: '2-digit',
   month: '2-digit',

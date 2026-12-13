@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from './i18n.js'
 import { WZ_FORTS, WZ_MAP_RATIO, WZ_MATERIALS, WZ_ONLY_INSIDE, WZ_WALLS } from './wzMaterials.js'
 
 function MatIcon({ mat, size }) {
@@ -21,9 +22,9 @@ export default function MaterialsMap() {
 
   return (
     <section className="mm">
-      <h2 className="crafting-title">Onde coletar na zona de guerra</h2>
+      <h2 className="crafting-title">{t('Onde coletar na zona de guerra')}</h2>
 
-      <div className="mm-picker" role="group" aria-label="Materiais">
+      <div className="mm-picker" role="group" aria-label={t('Materiais')}>
         {WZ_MATERIALS.map((m) => (
           <button
             key={m.id}
@@ -34,7 +35,7 @@ export default function MaterialsMap() {
             onClick={() => toggle(m.id)}
           >
             <MatIcon mat={m} size={22} />
-            <span className="mm-pick-name">{m.name}</span>
+            <span className="mm-pick-name">{t(m.name)}</span>
             <span className="mm-pick-count">{m.spots.length}</span>
           </button>
         ))}
@@ -45,19 +46,19 @@ export default function MaterialsMap() {
           <>
             <span className="mm-status-dot" style={{ '--mat': current.color }} />
             <span>
-              <b>{current.name}</b> · {current.spots.length} {current.spots.length > 1 ? 'locais' : 'local'}
+              <b>{t(current.name)}</b> · {current.spots.length > 1 ? t('{n} locais', { n: current.spots.length }) : t('1 local')}
             </span>
             <button type="button" className="mm-clear" onClick={() => setSelected(null)}>
-              Ver todos
+              {t('Ver todos')}
             </button>
           </>
         ) : (
-          <span>Escolha um material para ver só ele no mapa.</span>
+          <span>{t('Escolha um material para ver só ele no mapa.')}</span>
         )}
       </div>
 
       <div className={`mm-map ${current ? 'focus' : ''}`} style={{ aspectRatio: WZ_MAP_RATIO }}>
-        <img className="mm-base" src="./wz-materiais/mapa.jpg" alt="Mapa da zona de guerra de Regnum" />
+        <img className="mm-base" src="./wz-materiais/mapa.jpg" alt={t('Mapa da zona de guerra de Regnum')} />
         <svg className="mm-walls" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {Object.entries(WZ_WALLS).map(([r, [[x1, y1], [x2, y2]]]) => (
             <g key={r}>
@@ -91,8 +92,8 @@ export default function MaterialsMap() {
               type="button"
               className={`mm-pin ${current ? 'active' : ''}`}
               style={{ left: `${x}%`, top: `${y}%`, '--mat': m.color }}
-              aria-label={m.name}
-              title={`${m.name} (${m.game})`}
+              aria-label={t(m.name)}
+              title={`${t(m.name)} (${m.game})`}
               onClick={() => toggle(m.id)}
             >
               <MatIcon mat={m} size={22} />
@@ -101,7 +102,7 @@ export default function MaterialsMap() {
         )}
       </div>
 
-      <p className="mm-note">Só dentro dos reinos: {WZ_ONLY_INSIDE.join(', ')}. Mapa base: REDO.</p>
+      <p className="mm-note">{t('Só dentro dos reinos: {x}. Mapa base: REDO.', { x: WZ_ONLY_INSIDE.map((x) => t(x)).join(', ') })}</p>
     </section>
   )
 }

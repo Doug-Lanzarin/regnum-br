@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CHAINS, calculate, formatTotalTime } from './craftCalc.js'
+import { t, LOCALE } from './i18n.js'
 
-const fmt = (n) => n.toLocaleString('pt-BR')
+const fmt = (n) => n.toLocaleString(LOCALE)
 
 function Mat({ m }) {
   return (
@@ -13,7 +14,7 @@ function Mat({ m }) {
           {m.name.charAt(0)}
         </span>
       )}
-      <span className="calc-mat-name">{m.name}</span>
+      <span className="calc-mat-name">{t(m.name)}</span>
       <strong>{fmt(m.qty)}</strong>
     </li>
   )
@@ -35,8 +36,8 @@ export default function CraftCalculator() {
     <section className="calc open">
       <div className="calc-body">
             <div className="calc-field">
-              <span className="calc-label">Tipo da armadura</span>
-              <div className="calc-chips" role="group" aria-label="Tipo da armadura">
+              <span className="calc-label">{t('Tipo da armadura')}</span>
+              <div className="calc-chips" role="group" aria-label={t('Tipo da armadura')}>
                 {CHAINS.map((c) => (
                   <button
                     key={c.id}
@@ -48,24 +49,24 @@ export default function CraftCalculator() {
                       setFrom(0)
                     }}
                   >
-                    {c.label}
+                    {t(c.label)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="calc-field">
-              <span className="calc-label">Material atual</span>
-              <div className="calc-chips" role="group" aria-label="Material atual">
-                {chain.tiers.slice(0, last).map((t, i) => (
+              <span className="calc-label">{t('Material atual')}</span>
+              <div className="calc-chips" role="group" aria-label={t('Material atual')}>
+                {chain.tiers.slice(0, last).map((tier, i) => (
                   <button
-                    key={t}
+                    key={tier}
                     type="button"
                     className={`calc-chip ${i === from ? 'on' : ''}`}
                     aria-pressed={i === from}
                     onClick={() => setFrom(i)}
                   >
-                    {t}
+                    {t(tier)}
                   </button>
                 ))}
               </div>
@@ -73,9 +74,9 @@ export default function CraftCalculator() {
 
             <div className="calc-row">
               <label className="calc-field calc-pieces">
-                <span className="calc-label">Quantidade de peças</span>
+                <span className="calc-label">{t('Quantidade de peças')}</span>
                 <span className="calc-stepper">
-                  <button type="button" aria-label="Menos" onClick={() => setPieces(Math.max(1, qty - 1))}>
+                  <button type="button" aria-label={t('Menos')} onClick={() => setPieces(Math.max(1, qty - 1))}>
                     −
                   </button>
                   <input
@@ -87,21 +88,21 @@ export default function CraftCalculator() {
                     onChange={(e) => setPieces(e.target.value)}
                     onBlur={() => setPieces(qty)}
                   />
-                  <button type="button" aria-label="Mais" onClick={() => setPieces(Math.min(99, qty + 1))}>
+                  <button type="button" aria-label={t('Mais')} onClick={() => setPieces(Math.min(99, qty + 1))}>
                     +
                   </button>
                 </span>
               </label>
               <label className="calc-check">
                 <input type="checkbox" checked={withFailures} onChange={(e) => setWithFailures(e.target.checked)} />
-                <span>Considerar chance de falha (média)</span>
+                <span>{t('Considerar chance de falha (média)')}</span>
               </label>
             </div>
 
             <div className="calc-path">
-              {chain.tiers.slice(from).map((t, i, arr) => (
-                <span key={t} className={i === arr.length - 1 ? 'goal' : ''}>
-                  {t}
+              {chain.tiers.slice(from).map((tier, i, arr) => (
+                <span key={tier} className={i === arr.length - 1 ? 'goal' : ''}>
+                  {t(tier)}
                   {i < arr.length - 1 && <b aria-hidden="true">›</b>}
                 </span>
               ))}
@@ -109,23 +110,23 @@ export default function CraftCalculator() {
 
             <div className="calc-time">
               <div className="calc-time-main">
-                <span className="calc-label">Tempo total de crafting</span>
+                <span className="calc-label">{t('Tempo total de crafting')}</span>
                 <strong>{formatTotalTime(result.time.total)}</strong>
               </div>
               <dl>
                 <div>
-                  <dt>Aprimoramentos</dt>
+                  <dt>{t('Aprimoramentos')}</dt>
                   <dd>{formatTotalTime(result.time.upgrades)}</dd>
                 </div>
                 <div>
-                  <dt>Itens intermediários</dt>
+                  <dt>{t('Itens intermediários')}</dt>
                   <dd>{formatTotalTime(result.time.crafts)}</dd>
                 </div>
               </dl>
             </div>
 
             <div className="calc-result">
-              <h3 className="calc-label">Materiais brutos no total</h3>
+              <h3 className="calc-label">{t('Materiais brutos no total')}</h3>
               <ul className="calc-list">
                 {result.raw.map((m) => (
                   <Mat key={m.name} m={m} />
@@ -134,21 +135,21 @@ export default function CraftCalculator() {
             </div>
 
             <details className="calc-details">
-              <summary>Ver itens intermediários para craftar</summary>
+              <summary>{t('Ver itens intermediários para craftar')}</summary>
               <ul className="calc-list small">
                 {result.crafts.map((m) => (
                   <Mat key={m.name} m={m} />
                 ))}
               </ul>
               <p className="calc-note">
-                Aprimoramentos: {result.steps.map((s) => `${s.name} (${s.chance}%)`).join(' · ')}
+                {t('Aprimoramentos')}: {result.steps.map((s) => `${t(s.name)} (${s.chance}%)`).join(' · ')}
               </p>
             </details>
 
             <p className="calc-note">
               {withFailures
-                ? 'Com a chance de falha, os valores são a média esperada de tentativas.'
-                : 'Valores considerando que todos os crafts dão certo.'}
+                ? t('Com a chance de falha, os valores são a média esperada de tentativas.')
+                : t('Valores considerando que todos os crafts dão certo.')}
             </p>
       </div>
     </section>

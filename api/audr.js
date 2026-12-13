@@ -166,6 +166,20 @@ function isAdmin(req) {
   return Boolean(expected) && got === expected
 }
 
+/** Localização aproximada que a própria Vercel informa (cidade/estado/país do provedor de internet) */
+export function clientGeo(req) {
+  const h = req.headers ?? {}
+  const dec = (v) => {
+    try {
+      return v ? decodeURIComponent(String(v)) : ''
+    } catch {
+      return String(v)
+    }
+  }
+  const parts = [dec(h['x-vercel-ip-city']), dec(h['x-vercel-ip-country-region']), dec(h['x-vercel-ip-country'])].filter(Boolean)
+  return parts.join(', ')
+}
+
 const publicMark = (m) => (m ? { x: m.x, y: m.y, at: m.at, name: m.name } : null)
 
 export default async function handler(req, res) {
@@ -226,7 +240,8 @@ export default async function handler(req, res) {
         .replace(/[\u0000-\u001f\u007f<>]/g, '')
         .trim()
         .slice(0, 24)
-      const entry = { at: now, ip, name, x, y, ua: String(req.headers?.['user-agent'] ?? '').slice(0, 120) }
+      const geo = clientGeo(req)
+      const entry = { at: now, ip, geo, name, x, y, ua: String(req.headers?.['user-agent'] ?? '').slice(0, 120) }
 
       if (await store.banned(ip)) {
         await store.log({ ...entry, result: 'bloqueado' })
@@ -249,7 +264,7 @@ export default async function handler(req, res) {
         await store.log({ ...entry, result: 'espera' })
         return send(429, { ...base, error: 'Aguarde 1 minuto para marcar de novo.' })
       }
-      const mark = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, at: now, name, ip }
+      const mark = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, at: now, name, ip, geo }
       await store.set(JSON.stringify(mark), win.end)
       await store.log({ ...entry, result: 'ok' })
       return send(200, { ...base, mark: publicMark(mark) })

@@ -260,7 +260,8 @@ const PAGE = `<!doctype html>
       ? '<div class="mark"><span class="muted">Nome</span><b>' + esc(m.name) + '</b>'
         + '<span class="muted">Hora</span><span>' + fmt(m.at) + '</span>'
         + '<span class="muted">Posição</span><span>' + esc(m.x) + ', ' + esc(m.y) + '</span>'
-        + '<span class="muted">IP</span><span class="ip">' + esc(m.ip || '—') + '</span></div>'
+        + '<span class="muted">IP</span><span class="ip">' + esc(m.ip || '—') + '</span>'
+        + '<span class="muted">Local</span><span>' + esc(m.geo || '—') + '</span></div>'
         + '<div class="row" style="margin-top:12px"><button class="danger" data-act="clear">Limpar marcação</button>'
         + (m.ip ? '<button class="danger" data-act="ban" data-ip="' + esc(m.ip) + '">Bloquear este IP e limpar</button>' : '') + '</div>'
       : '<span class="muted">Nenhuma marcação.</span>'
@@ -274,21 +275,21 @@ const PAGE = `<!doctype html>
     const banned = new Set(s.bans.map((b) => b.ip))
     const by = new Map()
     for (const e of s.log) {
-      const g = by.get(e.ip) || { ip: e.ip, n: 0, names: new Set(), last: 0 }
+      const g = by.get(e.ip) || { ip: e.ip, geo: e.geo, n: 0, names: new Set(), last: 0 }
       g.n++; g.names.add(e.name); g.last = Math.max(g.last, e.at)
       by.set(e.ip, g)
     }
     const groups = [...by.values()].sort((a, b) => b.n - a.n)
     $('ips').innerHTML = groups.length
-      ? '<table><tr><th>IP</th><th>Tentativas</th><th>Nomes</th><th>Última</th><th></th></tr>'
-        + groups.map((g) => '<tr><td class="ip">' + esc(g.ip) + '</td><td>' + g.n + '</td><td>' + esc([...g.names].join(', ')) + '</td><td>' + fmt(g.last) + '</td><td>'
+      ? '<table><tr><th>IP</th><th>Local</th><th>Tentativas</th><th>Nomes</th><th>Última</th><th></th></tr>'
+        + groups.map((g) => '<tr><td class="ip">' + esc(g.ip) + '</td><td>' + esc(g.geo || '—') + '</td><td>' + g.n + '</td><td>' + esc([...g.names].join(', ')) + '</td><td>' + fmt(g.last) + '</td><td>'
           + (banned.has(g.ip) ? '<span class="tag bad">bloqueado</span>' : '<button class="small danger" data-act="ban" data-ip="' + esc(g.ip) + '">Bloquear</button>') + '</td></tr>').join('')
         + '</table>'
       : '<span class="muted">Sem registros.</span>'
 
     $('log').innerHTML = s.log.length
-      ? '<table><tr><th>Hora</th><th>Nome</th><th>IP</th><th>Resultado</th><th>Navegador</th></tr>'
-        + s.log.map((e) => '<tr><td>' + fmt(e.at) + '</td><td>' + esc(e.name) + '</td><td class="ip">' + esc(e.ip) + '</td><td>' + tag(e.result) + '</td><td class="muted">' + esc(e.ua) + '</td></tr>').join('')
+      ? '<table><tr><th>Hora</th><th>Nome</th><th>IP</th><th>Local</th><th>Resultado</th><th>Navegador</th></tr>'
+        + s.log.map((e) => '<tr><td>' + fmt(e.at) + '</td><td>' + esc(e.name) + '</td><td class="ip">' + esc(e.ip) + '</td><td>' + esc(e.geo || '—') + '</td><td>' + tag(e.result) + '</td><td class="muted">' + esc(e.ua) + '</td></tr>').join('')
         + '</table>'
       : '<span class="muted">Sem registros.</span>'
   }

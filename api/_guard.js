@@ -36,6 +36,19 @@ export function foreignOrigin(req) {
   }
 }
 
+/**
+ * Pedido que não veio do site aberto num navegador: programas de testar API (Insomnia, Postman,
+ * curl, scripts em Python/Node...) ou sem o cabeçalho Origin, que todo navegador moderno envia em POST.
+ */
+const TOOL_UA = /insomnia|postman|curl|wget|httpie|python|aiohttp|axios|node-fetch|undici|okhttp|go-http|java\/|libwww|bruno|thunder|httpclient|powershell|insomnium|hoppscotch|scrapy|headless/i
+export function notBrowser(req) {
+  const h = req.headers ?? {}
+  const ua = String(h['user-agent'] ?? '')
+  if (!ua || TOOL_UA.test(ua) || !/mozilla\//i.test(ua)) return true
+  if (!h.origin) return true
+  return foreignOrigin(req)
+}
+
 /** Lê o corpo JSON com limite de tamanho */
 export async function readJson(req, maxBytes = 4096) {
   if (req.body && typeof req.body === 'object') return req.body

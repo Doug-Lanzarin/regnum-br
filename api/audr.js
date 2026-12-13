@@ -6,7 +6,7 @@
 
 import { audrWindow } from '../src/audrWindow.js'
 import { nearestSpawn } from '../src/audrSpawns.js'
-import { clientIp, ipKey, foreignOrigin, readJson, cached, forget, burst, apiHeaders } from './_guard.js'
+import { clientIp, ipKey, foreignOrigin, notBrowser, readJson, cached, forget, burst, apiHeaders } from './_guard.js'
 
 export { clientIp, ipKey }
 export const readBody = (req) => readJson(req, 4096)
@@ -232,6 +232,12 @@ export default async function handler(req, res) {
         return send(403, { ...base, error: BANNED_MSG })
       }
       const tries = await store.tries(key)
+      // fora do site (Insomnia, Postman, script...): recusado, e as tentativas contam para o bloqueio automático
+      const tool = notBrowser(req)
+      if (tool && tries <= MAX_TRIES) {
+        if (burst(`audr:toollog:${key}`, 1, 60_000)) await store.log({ ...entry, result: 'fora do site' })
+        return send(403, { ...base, error: 'Marque pelo site.' })
+      }
       if (tries > MAX_TRIES) {
         await store.ban(key, BAN_S, `auto: ${tries} tentativas em 1 h`)
         const cur = await readMark()

@@ -7,7 +7,7 @@
 
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { kv, store } from './audr.js'
-import { clientIp, ipKey, foreignOrigin, readJson, burst, forget } from './_guard.js'
+import { clientIp, ipKey, foreignOrigin, notBrowser, readJson, burst, forget } from './_guard.js'
 
 const ADMIN_USER = 'doug'
 // sal:hash (scrypt N=16384 r=8 p=1, 64 bytes). Pode ser trocado pela variável ADMIN_PASS_HASH na Vercel.
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
     return res.end(PAGE)
   }
   if (req.method !== 'POST') return json(405, { error: 'Método não suportado.' })
-  if (foreignOrigin(req)) return json(403, { error: 'Origem não permitida.' })
+  if (foreignOrigin(req) || notBrowser(req)) return json(403, { error: 'Origem não permitida.' })
   if (!String(req.headers?.['content-type'] ?? '').includes('application/json')) return json(415, { error: 'JSON apenas.' })
 
   try {
@@ -245,7 +245,7 @@ const PAGE = `<!doctype html>
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
   const fmt = (t) => t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '—'
   const dur = (s) => !(s > 0) ? 'nunca' : ( (s >= 86400 ? Math.round(s/86400) + ' d' : s >= 3600 ? Math.round(s/3600) + ' h' : Math.ceil(s/60) + ' min'))
-  const tag = (r) => '<span class="tag ' + (r === 'ok' ? 'ok' : r === 'espera' ? 'wait' : 'bad') + '">' + esc(r) + '</span>'
+  const tag = (r) => '<span class="tag ' + (r === 'ok' ? 'ok' : r === 'espera' || r === 'limite geral' ? 'wait' : 'bad') + '">' + esc(r) + '</span>'
   const ENDPOINT = '/api/painel'
 
   async function call(action, extra) {

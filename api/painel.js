@@ -224,7 +224,7 @@ const PAGE = `<!doctype html>
     </div>
 
     <div class="card">
-      <h2>IPs bloqueados</h2>
+      <h2>IPs bloqueados (sem acesso ao site)</h2>
       <div class="scroll" id="bans"></div>
     </div>
 

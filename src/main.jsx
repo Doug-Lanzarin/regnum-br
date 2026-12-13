@@ -24,3 +24,11 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {})
 }
 
+
+// IP bloqueado com o site já aberto: a API responde "X-Blocked" → recarrega e o servidor mostra a tela de bloqueio
+const nativeFetch = window.fetch.bind(window)
+window.fetch = async (...args) => {
+  const res = await nativeFetch(...args)
+  if (res.status === 403 && res.headers.get('X-Blocked') === '1') window.location.reload()
+  return res
+}

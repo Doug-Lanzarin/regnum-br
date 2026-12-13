@@ -17,8 +17,28 @@ function findEnv(suffix, fallback) {
 const REDIS_URL = findEnv('_REST_API_URL', 'UPSTASH_REDIS_REST_URL')
 const REDIS_TOKEN = findEnv('_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN')
 
-let memory = null // { value, expiresAt }
-const memLimits = new Map()
+// Proteção contra "looping" (script marcando sem parar):
+//  - cada IP só marca de novo depois de COOLDOWN_S segundos;
+//  - mais de MAX_TRIES tentativas numa hora = IP bloqueado por BAN_S (e a marcação dele some);
+//  - toda tentativa vai para um registro (com IP) que só o administrador lê.
+const COOLDOWN_S = 60
+const MAX_TRIES = 15
+const BAN_S = 24 * 3600
+const LOG_KEY = 'audr:log'
+const LOG_MAX = 200
+
+// memória local (sem Upstash): chave → { value, expiresAt }
+const mem = new Map()
+const memGet = (k) => {
+  const e = mem.get(k)
+  if (!e) return null
+  if (e.expiresAt && e.expiresAt <= Date.now()) {
+    mem.delete(k)
+    return null
+  }
+  return e.value
+}
+const memSet = (k, value, ttlMs) => mem.set(k, { value, expiresAt: ttlMs ? Date.now() + ttlMs : 0 })
 
 async function redis(command) {
   const res = await fetch(REDIS_URL, {
@@ -31,23 +51,78 @@ async function redis(command) {
   return (await res.json()).result
 }
 
+const persistent = Boolean(REDIS_URL && REDIS_TOKEN)
 const store = {
-  persistent: Boolean(REDIS_URL && REDIS_TOKEN),
+  persistent,
   async get() {
-    if (this.persistent) return redis(['GET', KEY])
-    return memory && memory.expiresAt > Date.now() ? memory.value : null
+    return persistent ? redis(['GET', KEY]) : memGet(KEY)
   },
   async set(value, expiresAt) {
-    if (this.persistent) return redis(['SET', KEY, value, 'PXAT', String(expiresAt)])
-    memory = { value, expiresAt }
+    if (persistent) return redis(['SET', KEY, value, 'PXAT', String(expiresAt)])
+    memSet(KEY, value, expiresAt - Date.now())
   },
-  /** true se este IP pode marcar agora (1 marcação a cada 5 s) */
+  async clear() {
+    if (persistent) return redis(['DEL', KEY])
+    mem.delete(KEY)
+  },
+  /** true se o IP está bloqueado */
+  async banned(ip) {
+    return persistent ? Boolean(await redis(['GET', `audr:ban:${ip}`])) : Boolean(memGet(`audr:ban:${ip}`))
+  },
+  async ban(ip, seconds, reason) {
+    const v = JSON.stringify({ at: Date.now(), reason })
+    if (persistent) return redis(['SET', `audr:ban:${ip}`, v, 'EX', String(seconds)])
+    memSet(`audr:ban:${ip}`, v, seconds * 1000)
+  },
+  async unban(ip) {
+    if (persistent) return redis(['DEL', `audr:ban:${ip}`])
+    mem.delete(`audr:ban:${ip}`)
+  },
+  async bans() {
+    if (!persistent) {
+      return [...mem.keys()].filter((k) => k.startsWith('audr:ban:') && memGet(k)).map((k) => ({ ip: k.slice(9), ...JSON.parse(memGet(k)) }))
+    }
+    const keys = (await redis(['KEYS', 'audr:ban:*'])) ?? []
+    const out = []
+    for (const k of keys) {
+      const [v, ttl] = await Promise.all([redis(['GET', k]), redis(['TTL', k])])
+      if (v) out.push({ ip: k.slice(9), ...JSON.parse(v), expiresIn: ttl })
+    }
+    return out
+  },
+  /** conta uma tentativa do IP nesta hora e devolve o total */
+  async tries(ip) {
+    const k = `audr:tries:${ip}`
+    if (persistent) {
+      const n = await redis(['INCR', k])
+      if (n === 1) await redis(['EXPIRE', k, '3600'])
+      return n
+    }
+    const n = (memGet(k) ?? 0) + 1
+    memSet(k, n, n === 1 ? 3600_000 : (mem.get(k)?.expiresAt ?? Date.now() + 3600_000) - Date.now())
+    return n
+  },
+  /** true se o IP pode marcar agora (1 marcação a cada COOLDOWN_S) */
   async allow(ip) {
-    if (this.persistent) return (await redis(['SET', `audr:rl:${ip}`, '1', 'NX', 'EX', '5'])) === 'OK'
-    const last = memLimits.get(ip) ?? 0
-    if (Date.now() - last < 5000) return false
-    memLimits.set(ip, Date.now())
+    const k = `audr:rl:${ip}`
+    if (persistent) return (await redis(['SET', k, '1', 'NX', 'EX', String(COOLDOWN_S)])) === 'OK'
+    if (memGet(k)) return false
+    memSet(k, 1, COOLDOWN_S * 1000)
     return true
+  },
+  async log(entry) {
+    const v = JSON.stringify(entry)
+    if (persistent) {
+      await redis(['LPUSH', LOG_KEY, v])
+      await redis(['LTRIM', LOG_KEY, '0', String(LOG_MAX - 1)])
+      return redis(['EXPIRE', LOG_KEY, String(8 * 86400)])
+    }
+    const list = memGet(LOG_KEY) ?? []
+    memSet(LOG_KEY, [v, ...list].slice(0, LOG_MAX))
+  },
+  async readLog() {
+    const list = persistent ? ((await redis(['LRANGE', LOG_KEY, '0', String(LOG_MAX - 1)])) ?? []) : (memGet(LOG_KEY) ?? [])
+    return list.map((x) => JSON.parse(x))
   },
 }
 
@@ -58,6 +133,22 @@ async function readBody(req) {
   for await (const chunk of req) raw += chunk
   return JSON.parse(raw || '{}')
 }
+
+/** IP real do visitante (na Vercel, x-vercel-forwarded-for não pode ser forjado pelo cliente) */
+function clientIp(req) {
+  const h = req.headers ?? {}
+  const raw = h['x-vercel-forwarded-for'] ?? h['x-real-ip'] ?? h['x-forwarded-for'] ?? req.socket?.remoteAddress ?? 'anon'
+  return String(raw).split(',')[0].trim() || 'anon'
+}
+
+/** Chave de administrador: AUDR_ADMIN_TOKEN (ou, se não existir, a mesma WARLOG_TOKEN do monitor) */
+function isAdmin(req) {
+  const expected = process.env.AUDR_ADMIN_TOKEN || process.env.WARLOG_TOKEN
+  const got = String(req.headers?.authorization ?? '').replace(/^Bearer\s+/i, '')
+  return Boolean(expected) && got === expected
+}
+
+const publicMark = (m) => (m ? { x: m.x, y: m.y, at: m.at, name: m.name } : null)
 
 export default async function handler(req, res) {
   const send = (status, body) => {
@@ -71,8 +162,32 @@ export default async function handler(req, res) {
   const now = process.env.AUDR_FAKE_NOW ? Date.parse(process.env.AUDR_FAKE_NOW) : Date.now()
   const win = audrWindow(now)
   const base = { open: win.open, end: win.end, nextStart: win.nextStart, persistent: store.persistent }
+  const url = new URL(req.originalUrl ?? req.url ?? '/', 'http://x')
 
   try {
+    // ---- administração: ver registro, bloquear/desbloquear IP, limpar a marcação ----
+    if (url.searchParams.has('admin')) {
+      if (!isAdmin(req)) return send(401, { error: 'Chave de administrador inválida.' })
+      if (req.method === 'POST') {
+        const body = await readBody(req)
+        const ip = String(body.ip ?? '').trim()
+        if (body.action === 'ban' && ip) {
+          await store.ban(ip, Math.max(1, Number(body.hours) || 24 * 7) * 3600, 'manual')
+          const raw = await store.get()
+          const m = raw ? JSON.parse(raw) : null
+          if (m?.ip === ip) await store.clear()
+        } else if (body.action === 'unban' && ip) {
+          await store.unban(ip)
+        } else if (body.action === 'clear') {
+          await store.clear()
+        } else {
+          return send(400, { error: 'Use action: ban | unban | clear (ban/unban precisam de ip).' })
+        }
+      }
+      const raw = await store.get()
+      return send(200, { mark: raw ? JSON.parse(raw) : null, bans: await store.bans(), log: await store.readLog() })
+    }
+
     if (req.method === 'GET' || !req.method) {
       let mark = null
       if (win.open) {
@@ -80,27 +195,46 @@ export default async function handler(req, res) {
         mark = raw ? JSON.parse(raw) : null
         if (mark && mark.at < win.start) mark = null // sobra de outra semana
       }
-      return send(200, { ...base, mark })
+      return send(200, { ...base, mark: publicMark(mark) })
     }
 
     if (req.method === 'POST') {
       if (!win.open) return send(403, { ...base, error: 'O mapa do Audr só abre de sexta 12:00 até domingo 16:00.' })
-      const body = await readBody(req)
+      const ip = clientIp(req)
+      const body = await readBody(req).catch(() => ({}))
       const x = Number(body.x)
       const y = Number(body.y)
-      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
-        return send(400, { ...base, error: 'Posição inválida.' })
-      }
       const name = String(body.name ?? '')
         .replace(/[\u0000-\u001f\u007f<>]/g, '')
         .trim()
         .slice(0, 24)
+      const entry = { at: now, ip, name, x, y, ua: String(req.headers?.['user-agent'] ?? '').slice(0, 120) }
+
+      if (await store.banned(ip)) {
+        await store.log({ ...entry, result: 'bloqueado' })
+        return send(403, { ...base, error: 'Você foi bloqueado por marcar o Audr repetidamente.' })
+      }
+      const tries = await store.tries(ip)
+      if (tries > MAX_TRIES) {
+        await store.ban(ip, BAN_S, `auto: ${tries} tentativas em 1 h`)
+        const raw = await store.get()
+        const cur = raw ? JSON.parse(raw) : null
+        if (cur?.ip === ip) await store.clear() // a marcação de quem fez looping some
+        await store.log({ ...entry, result: 'bloqueado (auto)' })
+        return send(403, { ...base, error: 'Você foi bloqueado por marcar o Audr repetidamente.' })
+      }
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
+        return send(400, { ...base, error: 'Posição inválida.' })
+      }
       if (!name) return send(400, { ...base, error: 'Informe seu nome para marcar.' })
-      const ip = String(req.headers?.['x-forwarded-for'] ?? req.socket?.remoteAddress ?? 'anon').split(',')[0].trim()
-      if (!(await store.allow(ip))) return send(429, { ...base, error: 'Aguarde alguns segundos para marcar de novo.' })
-      const mark = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, at: now, name }
+      if (!(await store.allow(ip))) {
+        await store.log({ ...entry, result: 'espera' })
+        return send(429, { ...base, error: 'Aguarde 1 minuto para marcar de novo.' })
+      }
+      const mark = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, at: now, name, ip }
       await store.set(JSON.stringify(mark), win.end)
-      return send(200, { ...base, mark })
+      await store.log({ ...entry, result: 'ok' })
+      return send(200, { ...base, mark: publicMark(mark) })
     }
 
     res.setHeader('Allow', 'GET, POST')

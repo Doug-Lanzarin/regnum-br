@@ -5,6 +5,7 @@
 // A imagem do mapa (gen_map.jpg) é carregada direto do site oficial.
 
 import { readWarlog } from './warlog.js'
+import { cached, apiHeaders } from './_guard.js'
 
 // Dados do monitor do dono do site valem enquanto ele estiver ligado (sinal de vida a cada 5 min)
 const MONITOR_FRESH_MS = 7 * 60_000
@@ -115,7 +116,41 @@ async function fromMonitorIfFresh() {
   }
 }
 
+async function fromOfficial(w) {
+  const upstream = await fetch(`${OFFICIAL_URL}&world=${w}`, {
+    signal: AbortSignal.timeout(8000),
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RegnumBossTimer/1.0)' },
+  })
+  if (!upstream.ok) throw new Error(`site oficial respondeu ${upstream.status}`)
+  const data = parseWarStatus(await upstream.text())
+  if (data.realms.length === 0) throw new Error('nenhum reino encontrado na página')
+  return data
+}
+
+/**
+ * Resultado guardado 30 s por instância: a URL do site usa "&t=" para furar o cache do navegador,
+ * então sem isto um script em looping (trocando o t) faria o servidor ler o site oficial a cada pedido.
+ */
+const failedAt = new Map()
+const load = (w) => {
+  // site oficial fora do ar: espera 15 s antes de tentar de novo (não martela o site a cada pedido)
+  if (Date.now() - (failedAt.get(w) ?? 0) < 15_000) return Promise.reject(new Error('falhou há pouco'))
+  return cached(`wz:${w}`, 30_000, async () => {
+    if (w === 'ra') {
+      const data = await fromMonitorIfFresh()
+      if (data) return { world: w, source: 'monitor', ...data }
+    }
+    try {
+      return { world: w, source: 'oficial', ...(await fromOfficial(w)) }
+    } catch (err) {
+      failedAt.set(w, Date.now())
+      throw err
+    }
+  })
+}
+
 export default async function handler(req, res) {
+  apiHeaders(res)
   const send = (status, body, cache) => {
     res.statusCode = status
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -123,26 +158,14 @@ export default async function handler(req, res) {
     res.end(JSON.stringify(body))
   }
 
-  if (req.method && req.method !== 'GET') return send(405, { error: 'Método não suportado.' })
+  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'Método não suportado.' })
 
   const world = new URL(req.url, 'http://localhost').searchParams.get('world')
   const w = WORLDS.includes(world) ? world : 'ra'
 
   // 1º: o monitor (sem acessar o site oficial); 2º: a página oficial, se o monitor estiver desligado
-  if (w === 'ra') {
-    const data = await fromMonitorIfFresh()
-    if (data) return send(200, { world: w, source: 'monitor', ...data }, 'public, max-age=0, s-maxage=30')
-  }
-
   try {
-    const upstream = await fetch(`${OFFICIAL_URL}&world=${w}`, {
-      signal: AbortSignal.timeout(8000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RegnumBossTimer/1.0)' },
-    })
-    if (!upstream.ok) throw new Error(`site oficial respondeu ${upstream.status}`)
-    const data = parseWarStatus(await upstream.text())
-    if (data.realms.length === 0) throw new Error('nenhum reino encontrado na página')
-    send(200, { world: w, source: 'oficial', ...data }, 'public, max-age=0, s-maxage=30')
+    send(200, await load(w), 'public, max-age=0, s-maxage=30')
   } catch (err) {
     console.error('wz:', err)
     send(502, { error: 'Site oficial indisponível no momento.' }, 'no-store')

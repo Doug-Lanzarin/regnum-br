@@ -5,6 +5,11 @@
 // Sem as variáveis do Upstash (ex.: rodando local), usa memória só para teste.
 
 import { audrWindow } from '../src/audrWindow.js'
+import { nearestSpawn } from '../src/audrSpawns.js'
+import { clientIp, ipKey, foreignOrigin, readJson, cached, forget, burst, apiHeaders } from './_guard.js'
+
+export { clientIp, ipKey }
+export const readBody = (req) => readJson(req, 4096)
 
 const KEY = 'audr:mark'
 // A integração da Vercel cria as variáveis com o prefixo escolhido (KV_, STORAGE_, ...):
@@ -91,12 +96,12 @@ export const store = {
     if (persistent) return redis(['DEL', KEY])
     mem.delete(KEY)
   },
-  /** true se o IP está bloqueado */
-  async banned(ip) {
-    if (!persistent) return Boolean(memGet(`audr:ban:${ip}`))
-    const hit = Boolean(await redis(['GET', `audr:ban:${ip}`]))
-    if (hit) await redis(['PERSIST', `audr:ban:${ip}`]) // bloqueios antigos com prazo viram permanentes
-    return hit
+  /** true se o IP (ou bloco IPv6 /64) está bloqueado. Recebe a chave de ipKey(). */
+  async banned(key) {
+    if (!persistent) return Boolean(memGet(`audr:ban:${key}`))
+    const ttl = await redis(['TTL', `audr:ban:${key}`]) // -2 = não existe, -1 = permanente
+    if (ttl > 0) await redis(['PERSIST', `audr:ban:${key}`]) // bloqueios antigos com prazo viram permanentes
+    return ttl !== -2
   },
   async ban(ip, seconds, reason) {
     const v = JSON.stringify({ at: Date.now(), reason })
@@ -149,28 +154,6 @@ export const store = {
   },
 }
 
-export async function readBody(req) {
-  if (req.body && typeof req.body === 'object') return req.body
-  if (typeof req.body === 'string') return JSON.parse(req.body || '{}')
-  let raw = ''
-  for await (const chunk of req) raw += chunk
-  return JSON.parse(raw || '{}')
-}
-
-/** IP real do visitante (na Vercel, x-vercel-forwarded-for não pode ser forjado pelo cliente) */
-export function clientIp(req) {
-  const h = req.headers ?? {}
-  const raw = h['x-vercel-forwarded-for'] ?? h['x-real-ip'] ?? h['x-forwarded-for'] ?? req.socket?.remoteAddress ?? 'anon'
-  return String(raw).split(',')[0].trim() || 'anon'
-}
-
-/** Chave de administrador: AUDR_ADMIN_TOKEN (ou, se não existir, a mesma WARLOG_TOKEN do monitor) */
-function isAdmin(req) {
-  const expected = process.env.AUDR_ADMIN_TOKEN || process.env.WARLOG_TOKEN
-  const got = String(req.headers?.authorization ?? '').replace(/^Bearer\s+/i, '')
-  return Boolean(expected) && got === expected
-}
-
 /** Localização aproximada que a própria Vercel informa (cidade/estado/país do provedor de internet) */
 export function clientGeo(req) {
   const h = req.headers ?? {}
@@ -187,7 +170,17 @@ export function clientGeo(req) {
 
 const publicMark = (m) => (m ? { x: m.x, y: m.y, at: m.at, name: m.name } : null)
 
+const RATIO = 1278 / 1425
+const GLOBAL_MAX_PER_MIN = 6 // marcações aceitas por minuto no site todo (contra vários IPs ao mesmo tempo)
+const BANNED_MSG = 'Você foi bloqueado por marcar o Audr repetidamente.'
+
+async function readMark() {
+  const raw = await store.get()
+  return raw ? JSON.parse(raw) : null
+}
+
 export default async function handler(req, res) {
+  apiHeaders(res)
   const send = (status, body) => {
     res.statusCode = status
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -199,37 +192,13 @@ export default async function handler(req, res) {
   const now = process.env.AUDR_FAKE_NOW ? Date.parse(process.env.AUDR_FAKE_NOW) : Date.now()
   const win = audrWindow(now)
   const base = { open: win.open, end: win.end, nextStart: win.nextStart, persistent: store.persistent }
-  const url = new URL(req.originalUrl ?? req.url ?? '/', 'http://x')
 
   try {
-    // ---- administração: ver registro, bloquear/desbloquear IP, limpar a marcação ----
-    if (url.searchParams.has('admin')) {
-      if (!isAdmin(req)) return send(401, { error: 'Chave de administrador inválida.' })
-      if (req.method === 'POST') {
-        const body = await readBody(req)
-        const ip = String(body.ip ?? '').trim()
-        if (body.action === 'ban' && ip) {
-          await store.ban(ip, 0, 'manual')
-          const raw = await store.get()
-          const m = raw ? JSON.parse(raw) : null
-          if (m?.ip === ip) await store.clear()
-        } else if (body.action === 'unban' && ip) {
-          await store.unban(ip)
-        } else if (body.action === 'clear') {
-          await store.clear()
-        } else {
-          return send(400, { error: 'Use action: ban | unban | clear (ban/unban precisam de ip).' })
-        }
-      }
-      const raw = await store.get()
-      return send(200, { mark: raw ? JSON.parse(raw) : null, bans: await store.bans(), log: await store.readLog() })
-    }
-
-    if (req.method === 'GET' || !req.method) {
+    if (req.method === 'GET' || req.method === 'HEAD' || !req.method) {
       let mark = null
       if (win.open) {
-        const raw = await store.get()
-        mark = raw ? JSON.parse(raw) : null
+        // muitas leituras seguidas = no máximo 1 leitura no banco a cada 2 s por instância
+        mark = await cached('audr:mark', 2000, readMark)
         if (mark && mark.at < win.start) mark = null // sobra de outra semana
       }
       return send(200, { ...base, mark: publicMark(mark) })
@@ -237,40 +206,57 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       if (!win.open) return send(403, { ...base, error: 'O mapa do Audr só abre de sexta 12:00 até domingo 16:00.' })
+      if (foreignOrigin(req)) return send(403, { ...base, error: 'Origem não permitida.' })
       const ip = clientIp(req)
+      const key = ipKey(ip)
+
+      // rajada (looping rápido): recusa sem nem tocar no banco
+      if (!burst(`audr:post:${key}`, 4, 10_000)) return send(429, { ...base, error: 'Aguarde 1 minuto para marcar de novo.' })
+
       const body = await readBody(req).catch(() => ({}))
       const x = Number(body.x)
       const y = Number(body.y)
       const name = String(body.name ?? '')
-        .replace(/[\u0000-\u001f\u007f<>]/g, '')
+        .normalize('NFC')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g, '')
+        .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 24)
       const geo = clientGeo(req)
       const entry = { at: now, ip, geo, name, x, y, ua: String(req.headers?.['user-agent'] ?? '').slice(0, 120) }
 
-      if (await store.banned(ip)) {
-        await store.log({ ...entry, result: 'bloqueado' })
-        return send(403, { ...base, error: 'Você foi bloqueado por marcar o Audr repetidamente.' })
+      // (bloqueios antigos foram gravados pelo IP exato; os novos valem para o bloco /64 do IPv6)
+      if ((await store.banned(key)) || (key !== ip && (await store.banned(ip)))) {
+        // registra no máximo 1 tentativa de IP bloqueado a cada 10 min (não enche o registro)
+        if (burst(`audr:banlog:${key}`, 1, 600_000)) await store.log({ ...entry, result: 'bloqueado' })
+        return send(403, { ...base, error: BANNED_MSG })
       }
-      const tries = await store.tries(ip)
+      const tries = await store.tries(key)
       if (tries > MAX_TRIES) {
-        await store.ban(ip, BAN_S, `auto: ${tries} tentativas em 1 h`)
-        const raw = await store.get()
-        const cur = raw ? JSON.parse(raw) : null
-        if (cur?.ip === ip) await store.clear() // a marcação de quem fez looping some
+        await store.ban(key, BAN_S, `auto: ${tries} tentativas em 1 h`)
+        const cur = await readMark()
+        if (cur?.ip && ipKey(cur.ip) === key) await store.clear() // a marcação de quem fez looping some
+        forget('audr:mark')
         await store.log({ ...entry, result: 'bloqueado (auto)' })
-        return send(403, { ...base, error: 'Você foi bloqueado por marcar o Audr repetidamente.' })
+        return send(403, { ...base, error: BANNED_MSG })
       }
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
         return send(400, { ...base, error: 'Posição inválida.' })
       }
       if (!name) return send(400, { ...base, error: 'Informe seu nome para marcar.' })
-      if (!(await store.allow(ip))) {
+      if (!(await store.allow(key))) {
         await store.log({ ...entry, result: 'espera' })
         return send(429, { ...base, error: 'Aguarde 1 minuto para marcar de novo.' })
       }
-      const mark = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, at: now, name, ip, geo }
+      if ((await kv.incr(`audr:global:${Math.floor(now / 60_000)}`, 120)) > GLOBAL_MAX_PER_MIN) {
+        await store.log({ ...entry, result: 'limite geral' })
+        return send(429, { ...base, error: 'Muitas marcações agora. Tente em 1 minuto.' })
+      }
+      // a posição sempre vira um dos pontos reais de surgimento do Audr
+      const spot = nearestSpawn(x, y, RATIO)
+      const mark = { x: spot.x, y: spot.y, at: now, name, ip, geo }
       await store.set(JSON.stringify(mark), win.end)
+      forget('audr:mark')
       await store.log({ ...entry, result: 'ok' })
       return send(200, { ...base, mark: publicMark(mark) })
     }

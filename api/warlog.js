@@ -6,6 +6,7 @@
 
 import { timingSafeEqual } from 'node:crypto'
 import { mergeWishes, wishesFromEvents, WINDOW_MS } from '../src/balance.js'
+import { cached, forget, burst, clientIp, ipKey, apiHeaders } from './_guard.js'
 
 const KEY = 'warlog:ra'
 const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa RECUSADA (sem a chave)
@@ -45,6 +46,8 @@ function authorized(req) {
 }
 
 async function noteAttempt(result) {
+  // no máximo 1 gravação a cada 30 s por instância: POSTs em looping não viram escrita no banco
+  if (!burst('warlog:note', 1, 30_000)) return
   const value = JSON.stringify({ at: new Date().toISOString(), result })
   try {
     if (persistent) await redis(['SET', ATTEMPT_KEY, value, 'EX', String(TTL_S)])
@@ -67,11 +70,16 @@ async function readBody(req) {
 
 /** Último estado salvo do monitor (usado também pelo /api/wz) */
 export async function readWarlog() {
-  const raw = persistent ? await redis(['GET', KEY]) : memory
+  const raw = await readRaw()
   return raw ? JSON.parse(raw) : null
 }
 
+// leitura com cache de 10 s por instância (o monitor só envia a cada 30 s):
+// GETs em looping, mesmo trocando a URL para escapar da CDN, não viram leituras no banco
+const readRaw = () => cached('warlog:raw', 10_000, async () => (persistent ? await redis(['GET', KEY]) : memory))
+
 export default async function handler(req, res) {
+  apiHeaders(res)
   const send = (code, body, cache = 'no-store') => {
     res.statusCode = code
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -83,20 +91,22 @@ export default async function handler(req, res) {
     if (req.method === 'GET' || !req.method) {
       const diag = new URL(req.url ?? '/', 'http://x').searchParams.has('diag')
       if (diag) {
-        const attempt = persistent ? await redis(['GET', ATTEMPT_KEY]) : memoryAttempt
+        const attempt = await cached('warlog:attempt', 10_000, async () => (persistent ? await redis(['GET', ATTEMPT_KEY]) : memoryAttempt))
         return send(200, {
           tokenConfigured: Boolean(process.env.WARLOG_TOKEN),
           persistent,
           lastAttempt: attempt ? JSON.parse(attempt) : null,
         })
       }
-      const raw = persistent ? await redis(['GET', KEY]) : memory
+      const raw = await readRaw()
       // cache na CDN (30 s, o mesmo ritmo do monitor): muitos visitantes = poucas leituras no Redis
       return send(200, raw ? JSON.parse(raw) : { status: null }, 'public, s-maxage=30, stale-while-revalidate=60')
     }
 
     if (req.method === 'POST') {
+      // rajada de POSTs sem chave: recusa antes de qualquer trabalho
       if (!authorized(req)) {
+        if (!burst(`warlog:bad:${ipKey(clientIp(req))}`, 5, 60_000)) return send(429, { error: 'Muitas tentativas.' })
         await noteAttempt(process.env.WARLOG_TOKEN ? 'chave errada (401)' : 'WARLOG_TOKEN não configurado na Vercel (401)')
         return send(401, { error: 'Chave inválida.' })
       }
@@ -137,6 +147,7 @@ export default async function handler(req, res) {
       }
       if (persistent) await redis(['SET', KEY, value, 'EX', String(TTL_S)])
       else memory = value
+      forget('warlog:raw')
       return send(200, { ok: true })
     }
 

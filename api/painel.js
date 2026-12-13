@@ -6,7 +6,8 @@
 // Login: 5 erros por IP em 1 h bloqueiam novas tentativas desse IP por 1 h.
 
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
-import { kv, store, readBody, clientIp } from './audr.js'
+import { kv, store } from './audr.js'
+import { clientIp, ipKey, foreignOrigin, readJson, burst, forget } from './_guard.js'
 
 const ADMIN_USER = 'doug'
 // sal:hash (scrypt N=16384 r=8 p=1, 64 bytes). Pode ser trocado pela variável ADMIN_PASS_HASH na Vercel.
@@ -79,10 +80,13 @@ export default async function handler(req, res) {
     return res.end(PAGE)
   }
   if (req.method !== 'POST') return json(405, { error: 'Método não suportado.' })
+  if (foreignOrigin(req)) return json(403, { error: 'Origem não permitida.' })
+  if (!String(req.headers?.['content-type'] ?? '').includes('application/json')) return json(415, { error: 'JSON apenas.' })
 
   try {
-    const body = await readBody(req).catch(() => ({}))
-    const ip = clientIp(req)
+    const body = await readJson(req, 2048).catch(() => ({}))
+    const ip = ipKey(clientIp(req))
+    if (!burst(`pnl:${ip}`, 20, 10_000)) return json(429, { error: 'Calma.' })
 
     if (body.action === 'login') {
       const failKey = `pnl:fail:${ip}`
@@ -116,13 +120,18 @@ export default async function handler(req, res) {
         return json(200, await state())
       case 'clear':
         await store.clear()
+        forget('audr:mark')
         return json(200, await state())
       case 'ban': {
-        const target = String(body.ip ?? '').trim().slice(0, 64)
-        if (!target) return json(400, { error: 'Informe o IP.' })
+        const raw = String(body.ip ?? '').trim().slice(0, 64)
+        if (!/^[0-9a-f:.]+(\/64)?$/i.test(raw)) return json(400, { error: 'IP inválido.' })
+        const target = ipKey(raw.replace(/::\/64$/, '::').replace(/\/64$/, ''))
         await store.ban(target, 0, 'manual') // permanente
         const mark = parse(await store.get())
-        if (mark?.ip === target) await store.clear()
+        if (mark?.ip && ipKey(mark.ip) === target) {
+          await store.clear()
+          forget('audr:mark')
+        }
         return json(200, await state())
       }
       case 'unban': {

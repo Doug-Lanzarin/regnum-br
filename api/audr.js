@@ -19,11 +19,11 @@ const REDIS_TOKEN = findEnv('_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN')
 
 // Proteção contra "looping" (script marcando sem parar):
 //  - cada IP só marca de novo depois de COOLDOWN_S segundos;
-//  - mais de MAX_TRIES tentativas numa hora = IP bloqueado por BAN_S (e a marcação dele some);
+//  - mais de MAX_TRIES tentativas numa hora = IP bloqueado para sempre (e a marcação dele some);
 //  - toda tentativa vai para um registro (com IP) que só o administrador lê.
 const COOLDOWN_S = 60
 const MAX_TRIES = 15
-const BAN_S = 24 * 3600
+const BAN_S = 0 // 0 = permanente
 const LOG_KEY = 'audr:log'
 const LOG_MAX = 200
 
@@ -93,12 +93,16 @@ export const store = {
   },
   /** true se o IP está bloqueado */
   async banned(ip) {
-    return persistent ? Boolean(await redis(['GET', `audr:ban:${ip}`])) : Boolean(memGet(`audr:ban:${ip}`))
+    if (!persistent) return Boolean(memGet(`audr:ban:${ip}`))
+    const hit = Boolean(await redis(['GET', `audr:ban:${ip}`]))
+    if (hit) await redis(['PERSIST', `audr:ban:${ip}`]) // bloqueios antigos com prazo viram permanentes
+    return hit
   },
   async ban(ip, seconds, reason) {
     const v = JSON.stringify({ at: Date.now(), reason })
-    if (persistent) return redis(['SET', `audr:ban:${ip}`, v, 'EX', String(seconds)])
-    memSet(`audr:ban:${ip}`, v, seconds * 1000)
+    // sem prazo (seconds vazio/0) = bloqueado para sempre, até alguém desbloquear no painel
+    if (persistent) return redis(seconds ? ['SET', `audr:ban:${ip}`, v, 'EX', String(seconds)] : ['SET', `audr:ban:${ip}`, v])
+    memSet(`audr:ban:${ip}`, v, seconds ? seconds * 1000 : 0)
   },
   async unban(ip) {
     if (persistent) return redis(['DEL', `audr:ban:${ip}`])
@@ -106,11 +110,12 @@ export const store = {
   },
   async bans() {
     if (!persistent) {
-      return [...mem.keys()].filter((k) => k.startsWith('audr:ban:') && memGet(k)).map((k) => ({ ip: k.slice(9), ...JSON.parse(memGet(k)), expiresIn: Math.round((mem.get(k).expiresAt - Date.now()) / 1000) }))
+      return [...mem.keys()].filter((k) => k.startsWith('audr:ban:') && memGet(k)).map((k) => ({ ip: k.slice(9), ...JSON.parse(memGet(k)), expiresIn: mem.get(k).expiresAt ? Math.round((mem.get(k).expiresAt - Date.now()) / 1000) : -1 }))
     }
     const keys = (await redis(['KEYS', 'audr:ban:*'])) ?? []
     const out = []
     for (const k of keys) {
+      await redis(['PERSIST', k]) // todo bloqueio é permanente até desbloquear no painel
       const [v, ttl] = await Promise.all([redis(['GET', k]), redis(['TTL', k])])
       if (v) out.push({ ip: k.slice(9), ...JSON.parse(v), expiresIn: ttl })
     }
@@ -204,7 +209,7 @@ export default async function handler(req, res) {
         const body = await readBody(req)
         const ip = String(body.ip ?? '').trim()
         if (body.action === 'ban' && ip) {
-          await store.ban(ip, Math.max(1, Number(body.hours) || 24 * 7) * 3600, 'manual')
+          await store.ban(ip, 0, 'manual')
           const raw = await store.get()
           const m = raw ? JSON.parse(raw) : null
           if (m?.ip === ip) await store.clear()

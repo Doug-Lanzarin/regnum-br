@@ -2,6 +2,7 @@
 // GET  → página HTML (login ou painel)
 // POST → { action: login | logout | state | clear | ban | unban }
 // Senha guardada só como hash scrypt; sessão em cookie HttpOnly, válida por 8 h.
+// Bloqueios de IP são permanentes: só saem quando o admin clica em Desbloquear.
 // Login: 5 erros por IP em 1 h bloqueiam novas tentativas desse IP por 1 h.
 
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
@@ -119,8 +120,7 @@ export default async function handler(req, res) {
       case 'ban': {
         const target = String(body.ip ?? '').trim().slice(0, 64)
         if (!target) return json(400, { error: 'Informe o IP.' })
-        const hours = Math.min(24 * 365, Math.max(1, Number(body.hours) || 24 * 7))
-        await store.ban(target, hours * 3600, 'manual')
+        await store.ban(target, 0, 'manual') // permanente
         const mark = parse(await store.get())
         if (mark?.ip === target) await store.clear()
         return json(200, await state())
@@ -210,8 +210,6 @@ const PAGE = `<!doctype html>
       <h2>Bloquear IP</h2>
       <div class="row">
         <input id="bip" placeholder="IP" style="flex:1 1 200px">
-        <input id="bh" type="number" min="1" value="168" style="width:110px" title="Horas">
-        <span class="muted">horas</span>
         <button class="danger" id="bbtn">Bloquear</button>
       </div>
     </div>
@@ -237,7 +235,7 @@ const PAGE = `<!doctype html>
   const $ = (id) => document.getElementById(id)
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
   const fmt = (t) => t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '—'
-  const dur = (s) => s > 0 ? (s >= 86400 ? Math.round(s/86400) + ' d' : s >= 3600 ? Math.round(s/3600) + ' h' : Math.ceil(s/60) + ' min') : '—'
+  const dur = (s) => !(s > 0) ? 'nunca' : ( (s >= 86400 ? Math.round(s/86400) + ' d' : s >= 3600 ? Math.round(s/3600) + ' h' : Math.ceil(s/60) + ' min'))
   const tag = (r) => '<span class="tag ' + (r === 'ok' ? 'ok' : r === 'espera' ? 'wait' : 'bad') + '">' + esc(r) + '</span>'
   const ENDPOINT = '/api/painel'
 
@@ -267,7 +265,7 @@ const PAGE = `<!doctype html>
       : '<span class="muted">Nenhuma marcação.</span>'
 
     $('bans').innerHTML = s.bans.length
-      ? '<table><tr><th>IP</th><th>Motivo</th><th>Desde</th><th>Expira em</th><th></th></tr>'
+      ? '<table><tr><th>IP</th><th>Motivo</th><th>Desde</th><th>Expira</th><th></th></tr>'
         + s.bans.map((b) => '<tr><td class="ip">' + esc(b.ip) + '</td><td>' + esc(b.reason) + '</td><td>' + fmt(b.at) + '</td><td>' + dur(b.expiresIn) + '</td><td><button class="small" data-act="unban" data-ip="' + esc(b.ip) + '">Desbloquear</button></td></tr>').join('')
         + '</table>'
       : '<span class="muted">Nenhum IP bloqueado.</span>'
@@ -309,13 +307,13 @@ const PAGE = `<!doctype html>
   })
   $('refresh').onclick = () => run('state')
   $('logout').onclick = async () => { try { await call('logout') } catch {} ; show(false) }
-  $('bbtn').onclick = () => { const ip = $('bip').value.trim(); if (ip && confirm('Bloquear ' + ip + '?')) { run('ban', { ip, hours: Number($('bh').value) }); $('bip').value = '' } }
+  $('bbtn').onclick = () => { const ip = $('bip').value.trim(); if (ip && confirm('Bloquear ' + ip + ' para sempre?')) { run('ban', { ip }); $('bip').value = '' } }
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]')
     if (!b) return
     const act = b.dataset.act, ip = b.dataset.ip
-    const msg = act === 'clear' ? 'Limpar a marcação atual?' : act === 'ban' ? 'Bloquear ' + ip + ' por 7 dias?' : 'Desbloquear ' + ip + '?'
-    if (confirm(msg)) run(act, ip ? { ip, hours: 168 } : undefined)
+    const msg = act === 'clear' ? 'Limpar a marcação atual?' : act === 'ban' ? 'Bloquear ' + ip + ' para sempre?' : 'Desbloquear ' + ip + '?'
+    if (confirm(msg)) run(act, ip ? { ip } : undefined)
   })
 
   call('state').then(render).catch(() => show(false))

@@ -52,7 +52,33 @@ async function redis(command) {
 }
 
 const persistent = Boolean(REDIS_URL && REDIS_TOKEN)
-const store = {
+// chave/valor genérico (usado também pelo painel de admin)
+export const kv = {
+  async get(k) {
+    return persistent ? redis(['GET', k]) : memGet(k)
+  },
+  async set(k, v, ttlS) {
+    if (persistent) return redis(['SET', k, String(v), 'EX', String(ttlS)])
+    memSet(k, String(v), ttlS * 1000)
+  },
+  async del(k) {
+    if (persistent) return redis(['DEL', k])
+    mem.delete(k)
+  },
+  async incr(k, ttlS) {
+    if (persistent) {
+      const n = await redis(['INCR', k])
+      if (n === 1) await redis(['EXPIRE', k, String(ttlS)])
+      return n
+    }
+    const e = mem.get(k)
+    const n = (memGet(k) ?? 0) + 1
+    memSet(k, n, n === 1 ? ttlS * 1000 : e.expiresAt - Date.now())
+    return n
+  },
+}
+
+export const store = {
   persistent,
   async get() {
     return persistent ? redis(['GET', KEY]) : memGet(KEY)
@@ -80,7 +106,7 @@ const store = {
   },
   async bans() {
     if (!persistent) {
-      return [...mem.keys()].filter((k) => k.startsWith('audr:ban:') && memGet(k)).map((k) => ({ ip: k.slice(9), ...JSON.parse(memGet(k)) }))
+      return [...mem.keys()].filter((k) => k.startsWith('audr:ban:') && memGet(k)).map((k) => ({ ip: k.slice(9), ...JSON.parse(memGet(k)), expiresIn: Math.round((mem.get(k).expiresAt - Date.now()) / 1000) }))
     }
     const keys = (await redis(['KEYS', 'audr:ban:*'])) ?? []
     const out = []
@@ -92,15 +118,7 @@ const store = {
   },
   /** conta uma tentativa do IP nesta hora e devolve o total */
   async tries(ip) {
-    const k = `audr:tries:${ip}`
-    if (persistent) {
-      const n = await redis(['INCR', k])
-      if (n === 1) await redis(['EXPIRE', k, '3600'])
-      return n
-    }
-    const n = (memGet(k) ?? 0) + 1
-    memSet(k, n, n === 1 ? 3600_000 : (mem.get(k)?.expiresAt ?? Date.now() + 3600_000) - Date.now())
-    return n
+    return kv.incr(`audr:tries:${ip}`, 3600)
   },
   /** true se o IP pode marcar agora (1 marcação a cada COOLDOWN_S) */
   async allow(ip) {
@@ -126,7 +144,7 @@ const store = {
   },
 }
 
-async function readBody(req) {
+export async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body
   if (typeof req.body === 'string') return JSON.parse(req.body || '{}')
   let raw = ''
@@ -135,7 +153,7 @@ async function readBody(req) {
 }
 
 /** IP real do visitante (na Vercel, x-vercel-forwarded-for não pode ser forjado pelo cliente) */
-function clientIp(req) {
+export function clientIp(req) {
   const h = req.headers ?? {}
   const raw = h['x-vercel-forwarded-for'] ?? h['x-real-ip'] ?? h['x-forwarded-for'] ?? req.socket?.remoteAddress ?? 'anon'
   return String(raw).split(',')[0].trim() || 'anon'

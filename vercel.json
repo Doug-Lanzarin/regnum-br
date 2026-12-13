@@ -1,20 +1,49 @@
 {
   "rewrites": [
-    { "source": "/audr", "destination": "/index.html" },
-    { "source": "/audr/", "destination": "/index.html" }
+    {
+      "source": "/audr",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/audr/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/doug/admin/painel",
+      "destination": "/api/painel"
+    },
+    {
+      "source": "/doug/admin/painel/",
+      "destination": "/api/painel"
+    }
   ],
   "headers": [
     {
       "source": "/",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/index.html",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/audr",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     }
   ]
 }

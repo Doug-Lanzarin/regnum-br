@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import AudrOff from './AudrOff.jsx'
+import InstallGuide from './InstallGuide.jsx'
 import { audrWindow } from './audrWindow.js'
 import './styles.css'
 
@@ -16,6 +17,7 @@ if (isAudrPath) {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Root />
+    <InstallGuide />
   </StrictMode>,
 )
 

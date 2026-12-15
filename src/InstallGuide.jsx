@@ -3,10 +3,8 @@ import { t, tb } from './i18n.js'
 
 // Passo a passo para instalar o site como app, conforme o sistema aberto (iPhone/iPad ou Android).
 // Não aparece no computador, nem quando o site já está aberto como app instalado.
-// "Agora não" esconde por 7 dias.
+// Aparece de novo a cada vez que a página é aberta ou recarregada; "Agora não" só fecha nesta visita.
 
-const HIDE_KEY = 'regnum-br:install-hidden-until'
-const HIDE_MS = 7 * 24 * 3600 * 1000
 const SHOW_DELAY_MS = 1500
 
 function platform() {
@@ -25,12 +23,11 @@ const installed = () =>
   window.matchMedia?.('(display-mode: fullscreen)').matches ||
   window.navigator.standalone === true
 
-function hiddenNow() {
-  try {
-    return Number(localStorage.getItem(HIDE_KEY) || 0) > Date.now()
-  } catch {
-    return false
-  }
+// limpa a regra antiga ("esconder por 7 dias") de quem já tinha tocado em "Agora não"
+try {
+  localStorage.removeItem('regnum-br:install-hidden-until')
+} catch {
+  /* sem armazenamento */
 }
 
 const Icon = {
@@ -106,7 +103,7 @@ export default function InstallGuide() {
   const [prompt, setPrompt] = useState(null)
 
   useEffect(() => {
-    if (!(p.ios || p.android) || installed() || hiddenNow()) return
+    if (!(p.ios || p.android) || installed()) return
     // Android/Chrome: quando o navegador permite, instala com um toque
     const onPrompt = (e) => {
       e.preventDefault()
@@ -133,11 +130,6 @@ export default function InstallGuide() {
   if (!open) return null
 
   function later() {
-    try {
-      localStorage.setItem(HIDE_KEY, String(Date.now() + HIDE_MS))
-    } catch {
-      /* sem armazenamento: some só nesta visita */
-    }
     setOpen(false)
   }
 

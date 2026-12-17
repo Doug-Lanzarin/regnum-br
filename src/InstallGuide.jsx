@@ -15,7 +15,15 @@ function platform() {
   // navegadores dentro de outros apps não instalam: Instagram, Facebook, Discord, WhatsApp, TikTok...
   const inApp = /FBAN|FBAV|Instagram|Discord|WhatsApp|Line\/|Twitter|TikTok|musical_ly|Snapchat|Telegram|; wv\)/i.test(ua)
   const iosOtherBrowser = ios && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua)
-  return { ios, android, inApp, iosOtherBrowser }
+  // Android: cada navegador tem o menu e o nome da opção em lugares diferentes
+  const browser = !android
+    ? null
+    : /SamsungBrowser/i.test(ua)
+      ? 'samsung'
+      : /Firefox|EdgA|OPR|OPT|YaBrowser|UCBrowser|MiuiBrowser|HeyTap|Vivaldi|DuckDuckGo/i.test(ua)
+        ? 'other'
+        : 'chrome'
+  return { ios, android, inApp, iosOtherBrowser, browser }
 }
 
 const installed = () =>
@@ -90,6 +98,20 @@ function stepsFor(p) {
       { icon: Icon.check, text: tb('Deixe <b>Abrir como App Web</b> ligado e toque em <b>Adicionar</b>. O ícone do Regnum BR aparece na tela inicial.') },
     ]
   }
+  if (p.browser === 'samsung') {
+    return [
+      { icon: Icon.dotsV, text: tb('Toque no menu <b>⋮</b> (ou <b>≡</b>) na barra de baixo, no canto direito.') },
+      { icon: Icon.plusSquare, text: tb('Toque em <b>Adicionar página a</b> e escolha <b>Tela inicial</b>.') },
+      { icon: Icon.check, text: tb('Confirme em <b>Adicionar</b>. O ícone do Regnum BR aparece na tela inicial.') },
+    ]
+  }
+  if (p.browser === 'other') {
+    return [
+      { icon: Icon.dotsV, text: tb('Toque no menu do navegador (<b>⋮</b> ou <b>≡</b>), em cima ou na barra de baixo.') },
+      { icon: Icon.plusSquare, text: tb('Toque em <b>Instalar</b> ou <b>Adicionar à tela inicial</b>.') },
+      { icon: Icon.check, text: tb('Confirme. O ícone do Regnum BR aparece na tela inicial.') },
+    ]
+  }
   return [
     { icon: Icon.dotsV, text: tb('Toque no menu <b>⋮</b> do Chrome, no canto superior direito.') },
     { icon: Icon.plusSquare, text: tb('Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).') },
@@ -140,7 +162,7 @@ export default function InstallGuide() {
     if (choice?.outcome === 'accepted') setOpen(false)
   }
 
-  const system = p.inApp ? null : p.ios ? 'iPhone / iPad' : 'Android'
+  const system = p.inApp ? null : p.ios ? 'iPhone / iPad' : p.browser === 'samsung' ? 'Android · Samsung Internet' : 'Android'
   const steps = stepsFor(p)
 
   return (

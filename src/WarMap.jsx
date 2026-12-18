@@ -182,7 +182,12 @@ function WallMarks({ walls, now }) {
           role="img"
           aria-label={wallTitle(w, now)}
         >
-          <Dragon />
+          {/* voo em volta do brasão: um eixo em cada camada (só transform, funciona também no Safari/iPhone) */}
+          <span className="wd-fly-x">
+            <span className="wd-fly-y">
+              <Dragon />
+            </span>
+          </span>
           {time && <span className="wd-time">{time}</span>}
         </div>
       )

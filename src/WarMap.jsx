@@ -268,7 +268,13 @@ export default function WarMap({ world, status, monitor, now }) {
   // muralhas sendo vulneradas, vulneráveis ou capturadas (recalcula a cada 15 s)
   const tick = Math.floor(now / 15_000)
   const walls = useMemo(() => {
-    const forts = (data?.realms ?? []).flatMap((x) => x.forts)
+    // fortes e eventos da MESMA leitura do monitor: o status da guerra (/api/wz) e os eventos
+    // (/api/warlog) chegam em horários diferentes, e misturar os dois deixava a muralha
+    // "capturada" por alguns minutos depois de já ter voltado
+    const monitorForts = monitor?.status?.forts ?? []
+    const forts = monitorForts.length
+      ? monitorForts.map((f) => ({ number: f.id, kind: f.type ?? 'fort', home: f.home, owner: f.owner ?? f.home }))
+      : (data?.realms ?? []).flatMap((x) => x.forts)
     const tierOf = (r) => balances.find((b) => b.realm === r)?.tier ?? 0
     // só aparece quando a muralha já está vulnerável ou capturada
     return wallTimers(forts, monitor?.status?.eventsLog ?? [], tierOf, tick * 15_000).filter(

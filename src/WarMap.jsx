@@ -141,7 +141,7 @@ export function Dragon({ className = 'wd-dragon' }) {
 }
 
 /** "~12 min" (sem segundos: o monitor lê o jogo a cada ~30 s) */
-const approx = (ms) => `~${Math.max(1, Math.ceil(ms / 60_000))}\u00a0min` // sem quebrar "36 / min"
+const approx = (ms) => `~${Math.max(1, Math.round(ms / 60_000))}\u00a0min` // sem quebrar "36 / min"
 
 function wallLabel(w, now) {
   const left = w.endsAt != null ? w.endsAt - now : null

@@ -1,8 +1,10 @@
 // Tempo aproximado das Grandes Muralhas (4, 8 e 12), calculado pelos eventos de fortes do monitor.
 //
 // Regras (reino atacante = quem está com o castelo do reino atacado):
-//  - castelo + 1 forte do reino atacado: a muralha vulnera em 15 min (balanço 4: 4 min)
-//  - castelo + 2 fortes: 5 min (balanço 4: 1 min)
+//  - castelo + 1 forte do reino atacado fora das mãos dele (com qualquer inimigo): a muralha vulnera
+//    em 15 min (balanço 4: 4 min). O atacante é quem está com o castelo.
+//  - castelo + 2 fortes perdidos: 5 min (balanço 4: 1 min)
+//  - muralha vulnerável ou capturada: nada conta até ela ficar segura de novo
 //  - tomar o outro forte durante a contagem tira 10 min do que falta (balanço 4: 3 min);
 //    perder um forte devolve 10 min (balanço 4: 3 min); perder o castelo zera a contagem
 //  - vulnerável: fica 30 min aberta para ataque (balanço 3 ou 4: 45 min)
@@ -20,18 +22,25 @@ export function wallRules(tier) {
 }
 
 const low = (s) => String(s ?? '').toLowerCase()
-const eventTime = (e) => Date.parse(e.sourceUpdatedAt ?? '') || Date.parse(e.at ?? '') || (e.date ?? 0) * 1000
+// O site oficial mostra as mudanças com atraso: só atualiza a cada ~2 min e a mudança aparece depois
+// de acontecer no jogo. Comparado com o tempo mostrado no jogo (Syrtis, 18/12), o atraso foi de ~3 min.
+const REPORT_DELAY = 3 * MIN
+const eventTime = (e, delay) => {
+  const t = Date.parse(e.sourceUpdatedAt ?? '') || Date.parse(e.at ?? '') || (e.date ?? 0) * 1000
+  return t ? t - delay : 0
+}
 
 /**
  * @param forts   lista atual [{ number, kind: 'castle'|'fort'|'wall', home, owner }] (nomes de reino em qualquer caixa)
  * @param events  eventsLog do monitor (qualquer ordem)
  * @param tierOf  (realm em minúsculas) => balanço atual do reino (0, 2, 3 ou 4)
  * @param now     ms
+ * @param delay   atraso estimado do site oficial (padrão ~3 min)
  * @returns [{ number, home, phase, attacker, endsAt }]
  *   phase: 'counting' (vulnerando), 'paused' (castelo sem forte), 'open' (vulnerável), 'captured'
  *   endsAt: quando a fase termina (null se não dá para saber)
  */
-export function wallTimers(forts, events, tierOf, now) {
+export function wallTimers(forts, events, tierOf, now, { delay = REPORT_DELAY } = {}) {
   const info = new Map(forts.map((f) => [f.number, { kind: f.kind, home: low(f.home) }]))
   const walls = forts.filter((f) => f.kind === 'wall')
   if (!walls.length) return []
@@ -39,7 +48,7 @@ export function wallTimers(forts, events, tierOf, now) {
   // eventos de fortes conhecidos, do mais antigo para o mais novo
   const evs = (events ?? [])
     .filter((e) => e?.type === 'fort' && info.has(e.fortId))
-    .map((e) => ({ id: e.fortId, owner: low(e.owner), prev: low(e.previousOwner), at: eventTime(e) }))
+    .map((e) => ({ id: e.fortId, owner: low(e.owner), prev: low(e.previousOwner), at: eventTime(e, delay) }))
     .filter((e) => e.at > 0 && e.owner)
     .sort((a, b) => a.at - b.at)
 
@@ -59,7 +68,8 @@ export function wallTimers(forts, events, tierOf, now) {
     const pressure = () => {
       const attacker = owner.get(castle)
       if (!attacker || attacker === home) return null
-      return { attacker, n: own.filter((id) => owner.get(id) === attacker).length }
+      // fortes do reino atacado que estão fora das mãos dele (com qualquer inimigo) contam para quem tem o castelo
+      return { attacker, n: own.filter((id) => owner.get(id) !== home).length }
     }
     const rules = (realm) => wallRules(tierOf(realm))
     const needFor = (p) => (p.n >= 2 ? rules(p.attacker).two : rules(p.attacker).one)

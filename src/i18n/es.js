@@ -116,7 +116,7 @@ export default {
   "Como liberar os Tiers": "Cómo desbloquear los Tiers",
   "Você ganha Pontos do Reino matando jogadores inimigos. Quanto mais pontos, mais itens ficam liberados:": "Ganas Puntos de Reino matando jugadores enemigos. Cuantos más puntos, más objetos se desbloquean:",
   "{n} pontos": "{n} puntos",
-  "Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.": "Los puntos solo cuentan <b>del jueves a las 21:00 al domingo a las 16:00</b> (hora de Brasilia). Fuera de ese período, las muertes no suman para Audr.",
+  "Os pontos só contam de <b>quinta às 21h até domingo às 21h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.": "Los puntos solo cuentan <b>del jueves a las 21:00 al domingo a las 21:00</b> (hora de Brasilia). Fuera de ese período, las muertes no suman para Audr.",
   "Os pontos são por personagem": "Los puntos son por personaje",
   "Os pontos não somam na conta: cada personagem tem os seus.": "Los puntos no se suman en la cuenta: cada personaje tiene los suyos.",
   "<b>Dica:</b> escolha um único personagem e foque nele no fim de semana para chegar aos 750 mais rápido.": "<b>Consejo:</b> elige un solo personaje y concéntrate en él durante el fin de semana para llegar a 750 más rápido.",

@@ -346,7 +346,7 @@ function AudrInfo() {
           </li>
         </ul>
         <p className="audr-info-warn">
-          {tb('Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.')}
+          {tb('Os pontos só contam de <b>quinta às 21h até domingo às 21h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.')}
         </p>
       </section>
 

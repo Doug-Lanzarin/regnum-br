@@ -116,7 +116,7 @@ export default {
   "Como liberar os Tiers": "How to unlock the Tiers",
   "Você ganha Pontos do Reino matando jogadores inimigos. Quanto mais pontos, mais itens ficam liberados:": "You earn Realm Points by killing enemy players. The more points, the more items you unlock:",
   "{n} pontos": "{n} points",
-  "Os pontos só contam de <b>quinta às 21h até domingo às 16h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.": "Points only count from <b>Thursday 9 PM to Sunday 4 PM</b> (Brasília time). Outside that period, kills don't count toward Audr.",
+  "Os pontos só contam de <b>quinta às 21h até domingo às 21h</b> (horário de Brasília). Fora desse período, as kills não somam para o Audr.": "Points only count from <b>Thursday 9 PM to Sunday 9 PM</b> (Brasília time). Outside that period, kills don't count toward Audr.",
   "Os pontos são por personagem": "Points are per character",
   "Os pontos não somam na conta: cada personagem tem os seus.": "Points are not shared across the account: each character has its own.",
   "<b>Dica:</b> escolha um único personagem e foque nele no fim de semana para chegar aos 750 mais rápido.": "<b>Tip:</b> pick a single character and focus on it over the weekend to reach 750 faster.",

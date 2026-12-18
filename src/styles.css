@@ -5130,14 +5130,20 @@ a.hd-card.bz:hover {
 }
 .wd-dragon {
   position: absolute;
-  left: 9px;
-  top: -24px;
+  left: 0;
+  top: 0;
   width: 24px;
   height: 23px;
   overflow: visible;
   color: var(--wd-color);
   filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
-  animation: wd-hover 2.6s ease-in-out infinite;
+  /* voa em volta do brasão da muralha (elipse: direita → baixo → esquerda → cima) */
+  offset-path: path('M 26 0 A 26 13 0 1 1 -26 0 A 26 13 0 1 1 26 0');
+  offset-rotate: 0deg;
+  offset-anchor: center;
+  animation:
+    wd-orbit 6s linear infinite,
+    wd-face 6s linear infinite;
 }
 .wd-dragon path,
 .wd-list-dragon path {
@@ -5150,8 +5156,9 @@ a.hd-card.bz:hover {
 }
 .wd-time {
   position: absolute;
-  left: 13px;
-  top: 0;
+  left: 0;
+  top: 27px;
+  transform: translateX(-50%);
   white-space: nowrap;
   font-size: 9.5px;
   font-weight: 800;
@@ -5162,9 +5169,7 @@ a.hd-card.bz:hover {
 .wd-captured .wd-time {
   color: var(--wd-color);
 }
-.wd-open .wd-dragon {
-  animation: wd-hover 1.3s ease-in-out infinite;
-}
+
 .wd-paused .wd-dragon {
   opacity: 0.7;
 }
@@ -5220,22 +5225,28 @@ a.hd-card.bz:hover {
   0%, 100% { transform: scaleY(1); }
   50% { transform: scaleY(0.55) skewX(-8deg); }
 }
-@keyframes wd-hover {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+@keyframes wd-orbit {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+/* olha para a esquerda na metade de baixo; vira e fica um pouco menor (mais longe) na de cima */
+@keyframes wd-face {
+  0%, 42% { transform: scale(1, 1); }
+  52%, 92% { transform: scale(-0.82, 0.82); }
+  100% { transform: scale(1, 1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wd-dragon, .wd-wing { animation: none; }
+  .wd-dragon { offset-path: none; left: 9px; top: -24px; }
 }
 @media (max-width: 480px) {
   .wd-dragon {
-    left: 7px;
-    top: -20px;
-    width: 20px;
-    height: 19px;
+    width: 19px;
+    height: 18px;
+    offset-path: path('M 19 0 A 19 10 0 1 1 -19 0 A 19 10 0 1 1 19 0');
   }
   .wd-time {
-    left: 11px;
+    top: 21px;
     font-size: 8.5px;
   }
   .wd-list li {

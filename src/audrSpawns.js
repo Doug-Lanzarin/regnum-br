@@ -26,7 +26,7 @@ export const AUDR_SPAWNS = [
   [0.0806, 0.5389],
   [0.9566, 0.5512],
   [0.1072, 0.5530],
-  [0.7488, 0.6046],
+  [0.7836, 0.6102], // corrigido pelo jogo (antes 0.7488, 0.6046, como estava em locais.webp)
   [0.1976, 0.6098],
   [0.7684, 0.6379],
   [0.5188, 0.6688],
@@ -36,6 +36,16 @@ export const AUDR_SPAWNS = [
   [0.6498, 0.7761],
   [0.6416, 0.8263],
 ]
+
+// pontos que foram corrigidos: marcações antigas no lugar errado aparecem no lugar certo
+const MOVED = [[[0.7488, 0.6046], [0.7836, 0.6102]]]
+
+/** Corrige uma marcação salva num ponto que mudou de lugar */
+export function fixSpot(m) {
+  if (!m) return m
+  const hit = MOVED.find(([[ox, oy]]) => Math.abs(ox - m.x) < 1e-4 && Math.abs(oy - m.y) < 1e-4)
+  return hit ? { ...m, x: hit[1][0], y: hit[1][1] } : m
+}
 
 /** Ponto de surgimento mais próximo de (x, y); `ratio` = largura / altura do mapa */
 export function nearestSpawn(x, y, ratio) {

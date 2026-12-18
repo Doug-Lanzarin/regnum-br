@@ -5,7 +5,7 @@
 // Sem as variáveis do Upstash (ex.: rodando local), usa memória só para teste.
 
 import { audrWindow } from '../src/audrWindow.js'
-import { nearestSpawn } from '../src/audrSpawns.js'
+import { nearestSpawn, fixSpot } from '../src/audrSpawns.js'
 import { clientIp, ipKey, foreignOrigin, notBrowser, readJson, cached, forget, burst, apiHeaders } from './_guard.js'
 
 export { clientIp, ipKey }
@@ -168,7 +168,10 @@ export function clientGeo(req) {
   return parts.join(', ')
 }
 
-const publicMark = (m) => (m ? { x: m.x, y: m.y, at: m.at, name: m.name } : null)
+const publicMark = (raw) => {
+  const m = fixSpot(raw)
+  return m ? { x: m.x, y: m.y, at: m.at, name: m.name } : null
+}
 
 const RATIO = 1278 / 1425
 const GLOBAL_MAX_PER_MIN = 6 // marcações aceitas por minuto no site todo (contra vários IPs ao mesmo tempo)

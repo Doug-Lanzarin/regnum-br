@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeBalance, mergeWishes, SEED_WISHES, wishesFromEvents, WINDOW_MS } from './balance.js'
 import { BOSSES } from './bosses.js'
 import { t, LOCALE } from './i18n.js'
+import { wallTimers } from './wallTimers.js'
 
 const REALM_COLOR = Object.fromEntries(BOSSES.map((b) => [b.realm, b.color]))
 const REALMS = ['Alsius', 'Ignis', 'Syrtis']
@@ -109,6 +110,68 @@ const inDays = (ms, now) => {
   return t('em {n} d', { n: d })
 }
 
+// posição do brasão de cada Grande Muralha no mapa oficial (500×500), em %
+const WALL_SPOTS = { 4: [28.4, 33], 8: [67.2, 31], 12: [38.2, 65.2] }
+const cap = (r) => r.charAt(0).toUpperCase() + r.slice(1)
+
+function Dragon() {
+  return (
+    <svg className="wd-dragon" viewBox="0 0 48 36" aria-hidden="true">
+      <g className="wd-body">
+        <path className="wd-wing wd-wing-back" d="M22 16 L25 4 Q27 8 30 7 L35 3 Q35 9 38 10 L41 9 Q37 15 33 18 Z" />
+        <path d="M29 22 C35 24 39 26 42 23 C44 21 43 18 45.5 16.5 C45 19.5 47 22 44.5 25.5 C41 29.5 34 28.5 28 25.5 Z" />
+        <path d="M13 17 C16 13.5 25 15 30 19 C33 21.5 32 26.5 27.5 27.5 C22 28.5 16 26.5 14 23 Z" />
+        <path d="M16.5 24 L14.5 30.5 L12 31.5 L17 31.5 L19.5 25.5 Z" />
+        <path d="M25.5 26 L27.5 30.5 L25.5 31.5 L30.5 31.5 L29.5 25.5 Z" />
+        <path d="M17 19 C14 16 13 13 12.5 10.5 C11 8.5 8 8.5 5.5 9.5 L2 11.5 L2.5 13 L6.5 12.6 L5 14.2 L9.5 13.6 C10.5 17 12 20.5 14.5 23 Z" />
+        <path d="M10 9 L11 5 L12.6 9.8 Z" />
+        <path className="wd-wing" d="M19 17 L19 1 Q22.5 5.5 25 4.5 L31 0 Q31 7 34 8.5 L38.5 7.5 Q33 14 26 18.5 Z" />
+      </g>
+    </svg>
+  )
+}
+
+/** "~12 min" (sem segundos: o monitor lê o jogo a cada ~30 s) */
+const approx = (ms) => `~${Math.max(1, Math.ceil(ms / 60_000))} min`
+
+function wallLabel(w, now) {
+  const left = w.endsAt != null ? w.endsAt - now : null
+  if (w.phase === 'counting') return t('vulnera em {x}', { x: approx(left) })
+  if (w.phase === 'paused') return t('vulnerando (pausado)')
+  if (w.phase === 'open') return t('vulnerável {x}', { x: approx(left) })
+  if (left == null) return t('capturada')
+  return left > 0 ? t('capturada {x}', { x: approx(left) }) : t('voltando')
+}
+
+function wallTitle(w, now) {
+  const r = cap(w.attacker)
+  if (w.phase === 'counting' || w.phase === 'paused') return t('{r} está vulnerando a muralha {n}', { r, n: w.number }) + ' · ' + wallLabel(w, now)
+  if (w.phase === 'open') return t('Muralha {n} vulnerável para {r}', { n: w.number, r }) + ' · ' + wallLabel(w, now)
+  return t('Muralha {n} capturada por {r}', { n: w.number, r }) + ' · ' + wallLabel(w, now)
+}
+
+/** Dragão do reino atacante + tempo aproximado, perto do brasão de cada muralha */
+function WallMarks({ walls, now }) {
+  return walls
+    .filter((w) => WALL_SPOTS[w.number])
+    .map((w) => {
+      const [x, y] = WALL_SPOTS[w.number]
+      return (
+        <div
+          key={w.number}
+          className={`wd wd-${w.phase}`}
+          style={{ left: `${x}%`, top: `${y}%`, '--wd-color': REALM_COLOR[cap(w.attacker)] ?? NEUTRAL }}
+          title={wallTitle(w, now)}
+          role="img"
+          aria-label={wallTitle(w, now)}
+        >
+          <Dragon />
+          <span className="wd-pill">{wallLabel(w, now)}</span>
+        </div>
+      )
+    })
+}
+
 /** Painel "Guerra": mapa + situação de cada reino (fortes, gemas, relíquias, balanço) */
 export default function WarMap({ world, status, monitor, now }) {
   const { data, error, loading, checkedAt } = status
@@ -145,6 +208,13 @@ export default function WarMap({ world, status, monitor, now }) {
   const recentWishes = wishes.filter((w) => w.at >= now - WINDOW_MS)
 
   const realms = data?.realms ?? []
+  // muralhas sendo vulneradas, vulneráveis ou capturadas (recalcula a cada 15 s)
+  const tick = Math.floor(now / 15_000)
+  const walls = useMemo(() => {
+    const forts = (data?.realms ?? []).flatMap((x) => x.forts)
+    const tierOf = (r) => balances.find((b) => b.realm === r)?.tier ?? 0
+    return wallTimers(forts, monitor?.status?.eventsLog ?? [], tierOf, tick * 15_000)
+  }, [data, monitor, balances, tick])
   const totalForts = realms.reduce((n, x) => n + x.forts.length, 0)
   const fromMonitor = data?.source === 'monitor'
   const toggle = (id) => setOpen((v) => (v === id ? null : id))
@@ -180,7 +250,9 @@ export default function WarMap({ world, status, monitor, now }) {
             onError={() => setImgFailed(true)}
           />
         )}
+        {!imgFailed && <WallMarks walls={walls} now={now} />}
       </div>
+      {walls.length > 0 && <p className="wd-note">{t('Tempos das muralhas aproximados: o monitor lê o jogo a cada 30 s.')}</p>}
 
       {realms.length > 0 && (
         <div className="wp-grid">

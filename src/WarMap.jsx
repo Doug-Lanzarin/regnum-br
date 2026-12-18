@@ -142,7 +142,7 @@ export function Dragon({ className = 'wd-dragon' }) {
 }
 
 /** "~12 min" (sem segundos: o monitor lê o jogo a cada ~30 s) */
-const approx = (ms) => `~${Math.max(1, Math.ceil(ms / 60_000))} min`
+const approx = (ms) => `~${Math.max(1, Math.ceil(ms / 60_000))}\u00a0min` // sem quebrar "36 / min"
 
 function wallLabel(w, now) {
   const left = w.endsAt != null ? w.endsAt - now : null
@@ -155,9 +155,9 @@ function wallLabel(w, now) {
 
 function wallTitle(w, now) {
   const r = cap(w.attacker)
-  if (w.phase === 'counting' || w.phase === 'paused') return t('{r} está vulnerando a muralha {n}', { r, n: w.number }) + ' · ' + wallLabel(w, now)
-  if (w.phase === 'open') return t('Muralha {n} vulnerável para {r}', { n: w.number, r }) + ' · ' + wallLabel(w, now)
-  return t('Muralha {n} capturada por {r}', { n: w.number, r }) + ' · ' + wallLabel(w, now)
+  if (w.phase === 'counting' || w.phase === 'paused') return t('{r} está vulnerando a muralha de {h}', { r, h: cap(w.home) }) + ' · ' + wallLabel(w, now)
+  if (w.phase === 'open') return t('Muralha de {h} vulnerável para {r}', { h: cap(w.home), r }) + ' · ' + wallLabel(w, now)
+  return t('Muralha de {h} capturada por {r}', { h: cap(w.home), r }) + ' · ' + wallLabel(w, now)
 }
 
 const shortTime = (w, now) => {
@@ -215,8 +215,7 @@ function WallList({ walls, now }) {
         <li key={w.number} className={`wd-${w.phase}`} style={{ '--wd-color': REALM_COLOR[cap(w.attacker)] ?? NEUTRAL }}>
           <Dragon className="wd-list-dragon" />
           <span className="wd-list-wall">
-            {t('Muralha')} {w.number}
-            <small>{REALM_OF_WALL[w.number] ?? cap(w.home)}</small>
+            {t('Muralha de {r}', { r: REALM_OF_WALL[w.number] ?? cap(w.home) })}
           </span>
           <span className="wd-list-state">{listState(w, now)}</span>
         </li>

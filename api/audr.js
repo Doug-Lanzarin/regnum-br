@@ -1,6 +1,6 @@
 // Função serverless da Vercel: guarda UMA marcação no mapa do Audr, compartilhada por todos.
-// Só aceita marcações de sexta 12:00 até domingo 16:00 (horário de Brasília);
-// a marcação expira sozinha no domingo às 16:00.
+// Só aceita marcações de sexta 12:00 até domingo 21:00 (horário de Brasília);
+// a marcação expira sozinha no domingo às 21:00.
 // Banco: Upstash Redis (instalado pela Vercel em Storage → Marketplace).
 // Sem as variáveis do Upstash (ex.: rodando local), usa memória só para teste.
 
@@ -205,7 +205,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      if (!win.open) return send(403, { ...base, error: 'O mapa do Audr só abre de sexta 12:00 até domingo 16:00.' })
+      if (!win.open) return send(403, { ...base, error: 'O mapa do Audr só abre de sexta 12:00 até domingo 21:00.' })
       if (foreignOrigin(req)) return send(403, { ...base, error: 'Origem não permitida.' })
       const ip = clientIp(req)
       const key = ipKey(ip)

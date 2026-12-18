@@ -8,7 +8,6 @@ const REALM_COLOR = Object.fromEntries(BOSSES.map((b) => [b.realm, b.color]))
 const REALMS = ['Alsius', 'Ignis', 'Syrtis']
 const NEUTRAL = '#5b6577'
 const REFRESH_MS = 60_000
-const OFFICIAL_PAGE = 'https://www.championsofregnum.com/index.php?l=1&sec=3'
 const mapUrl = (world, version) =>
   `https://www.championsofregnum.com/ranking/data/${world}/gen_map.jpg?v=${version}`
 
@@ -424,9 +423,6 @@ export default function WarMap({ world, status, monitor, now }) {
         </p>
       )}
 
-      <a className="wz-source" href={`${OFFICIAL_PAGE}&world=${world}`} target="_blank" rel="noreferrer">
-        {fromMonitor ? t('Fonte: monitor Regnum BR ›') : t('Fonte: championsofregnum.com ›')}
-      </a>
     </section>
   )
 }

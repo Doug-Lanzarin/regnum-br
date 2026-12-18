@@ -1,5 +1,5 @@
 // Janela do Audr no horário de Brasília (UTC-3, sem horário de verão).
-// Aberto de sexta 12:00 até domingo 21:00 (para testes, OPEN_AT = THURSDAY_8AM abre na quinta 08:00).
+// Aberto de sexta 12:00 até domingo 16:00 (para testes, OPEN_AT = THURSDAY_8AM abre na quinta 08:00).
 // Usado tanto no site quanto na função do servidor (api/audr.js).
 
 const HOUR = 3600 * 1000
@@ -10,7 +10,7 @@ const BRT = -3 * HOUR
 const THURSDAY_8AM = 8 * HOUR // eslint-disable-line no-unused-vars
 const FRIDAY_NOON = DAY + 12 * HOUR
 const OPEN_AT = FRIDAY_NOON
-const CLOSE_AT = 3 * DAY + 21 * HOUR // domingo 21:00
+const CLOSE_AT = 3 * DAY + 16 * HOUR // domingo 16:00
 
 /** Início e fim da janela da semana de `now`, em ms UTC */
 function windowOf(now) {

@@ -422,7 +422,6 @@ export default function WarMap({ world, status, monitor, now }) {
             : t('Não foi possível ler o status da guerra agora. Nova tentativa em 1 minuto.')}
         </p>
       )}
-
     </section>
   )
 }

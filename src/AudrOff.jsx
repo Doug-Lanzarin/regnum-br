@@ -75,7 +75,7 @@ export default function AudrOff() {
           <span className="audr-off-dot" /> Offline
         </span>
         <h1>{t('O Audr está off')}</h1>
-        <p>{tb('O mapa do Audr fica disponível de <b>sexta às 12:00</b> até <b>domingo às 21:00</b> (horário de Brasília).')}</p>
+        <p>{tb('O mapa do Audr fica disponível de <b>sexta às 12:00</b> até <b>domingo às 16:00</b> (horário de Brasília).')}</p>
         <div className="audr-off-next">
           <span>{t('Abre em')}</span>
           <strong>{countdown(w.nextStart - now)}</strong>

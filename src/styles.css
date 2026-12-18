@@ -5216,12 +5216,6 @@ a.hd-card.bz:hover {
 .wd-list-state b {
   color: var(--wd-color);
 }
-.wd-note {
-  margin: 6px 0 0;
-  text-align: center;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
 @keyframes wd-flap {
   0%, 100% { transform: scaleY(1); }
   50% { transform: scaleY(0.55) skewX(-8deg); }

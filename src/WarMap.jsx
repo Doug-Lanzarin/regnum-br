@@ -265,7 +265,10 @@ export default function WarMap({ world, status, monitor, now }) {
   const walls = useMemo(() => {
     const forts = (data?.realms ?? []).flatMap((x) => x.forts)
     const tierOf = (r) => balances.find((b) => b.realm === r)?.tier ?? 0
-    return wallTimers(forts, monitor?.status?.eventsLog ?? [], tierOf, tick * 15_000)
+    // só aparece quando a muralha já está vulnerável ou capturada
+    return wallTimers(forts, monitor?.status?.eventsLog ?? [], tierOf, tick * 15_000).filter(
+      (w) => w.phase === 'open' || w.phase === 'captured',
+    )
   }, [data, monitor, balances, tick])
   const totalForts = realms.reduce((n, x) => n + x.forts.length, 0)
   const fromMonitor = data?.source === 'monitor'
@@ -305,7 +308,6 @@ export default function WarMap({ world, status, monitor, now }) {
         {!imgFailed && <WallMarks walls={walls} now={now} />}
       </div>
       <WallList walls={walls} now={now} />
-      {walls.length > 0 && <p className="wd-note">{t('Tempos das muralhas aproximados: o monitor lê o jogo a cada 30 s.')}</p>}
 
       {realms.length > 0 && (
         <div className="wp-grid">

@@ -185,6 +185,7 @@ function WallMarks({ walls, now }) {
           {/* voo em volta do brasão: um eixo em cada camada (só transform, funciona também no Safari/iPhone) */}
           <span className="wd-fly-x">
             <span className="wd-fly-y">
+              <span className="wd-shadow" />
               <Dragon />
             </span>
           </span>

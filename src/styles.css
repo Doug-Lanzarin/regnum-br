@@ -5164,14 +5164,30 @@ a.hd-card.bz:hover {
 .wd-wing {
   transform-box: view-box;
   transform-origin: 60px 44px;
-  animation: wd-flap 1s ease-in-out infinite;
+  animation: wd-flap 0.75s linear infinite;
+}
+/* o corpo sobe a cada batida da asa (impulso) e desce devagar */
+.wd .wd-body {
+  transform-box: view-box;
+  animation: wd-lift 0.75s linear infinite;
+}
+/* sombra no chão: dá a sensação de altura; menor e mais fraca quando o dragão está "atrás" */
+.wd-shadow {
+  position: absolute;
+  left: -8px;
+  top: 13px;
+  width: 16px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+  animation: wd-shadow 0.75s linear infinite;
 }
 .wd-time {
   position: absolute;
-  /* à direita, fora da volta do dragão: não cobre o brasão nem os vizinhos */
-  left: 38px;
-  top: 0;
-  transform: translateY(-50%);
+  /* logo abaixo do brasão; o dragão passa voando por cima */
+  left: 0;
+  top: 12px;
+  transform: translateX(-50%);
   white-space: nowrap;
   padding: 2px 5px 2px 4px;
   border-radius: 6px;
@@ -5251,17 +5267,27 @@ a.hd-card.bz:hover {
 .wd-list-state b {
   color: var(--wd-color);
 }
+/* batida rápida para baixo e subida mais lenta, como uma asa de verdade */
 @keyframes wd-flap {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(0.55) skewX(-8deg); }
+  0% { transform: scaleY(1) skewX(0deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  32% { transform: scaleY(0.3) skewX(-14deg); animation-timing-function: cubic-bezier(0.2, 0.4, 0.4, 1); }
+  100% { transform: scaleY(1) skewX(0deg); }
+}
+@keyframes wd-lift {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-4px); }
+}
+@keyframes wd-shadow {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  40% { transform: scale(0.85); opacity: 0.7; }
 }
 @keyframes wd-x {
   from { transform: translateX(var(--wd-rx)); }
   to { transform: translateX(calc(var(--wd-rx) * -1)); }
 }
 @keyframes wd-y {
-  from { transform: translateY(calc(var(--wd-ry) * -1)); }
-  to { transform: translateY(var(--wd-ry)); }
+  from { transform: translateY(calc(var(--wd-ry) * -1)) scale(0.78); opacity: 0.85; }
+  to { transform: translateY(var(--wd-ry)) scale(1.12); opacity: 1; }
 }
 @keyframes wd-blink {
   0%, 100% { opacity: 1; }
@@ -5269,12 +5295,17 @@ a.hd-card.bz:hover {
 }
 /* olha para a esquerda na metade de baixo; vira e fica um pouco menor (mais longe) na de cima */
 @keyframes wd-face {
-  0%, 42% { transform: scale(1, 1); }
-  52%, 92% { transform: scale(-0.82, 0.82); }
-  100% { transform: scale(1, 1); }
+  0% { transform: scaleX(1) rotate(-4deg); }
+  25% { transform: scaleX(1) rotate(3deg); }
+  44% { transform: scaleX(1) rotate(-8deg); }
+  50% { transform: scaleX(0.2) rotate(0deg); }
+  56% { transform: scaleX(-1) rotate(8deg); }
+  75% { transform: scaleX(-1) rotate(-3deg); }
+  94% { transform: scaleX(-1) rotate(8deg); }
+  100% { transform: scaleX(1) rotate(-4deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wd-dragon, .wd-wing, .wd-fly-x, .wd-fly-y, .wd-open .wd-time::before { animation: none; }
+  .wd-dragon, .wd-wing, .wd-fly-x, .wd-fly-y, .wd .wd-body, .wd-shadow, .wd-open .wd-time::before { animation: none; }
   .wd-fly-x { transform: translate(20px, -12px); }
 }
 @media (max-width: 480px) {
@@ -5290,7 +5321,7 @@ a.hd-card.bz:hover {
     height: 18px;
   }
   .wd-time {
-    left: 28px;
+    top: 9px;
     padding: 1px 4px 1px 3px;
     font-size: 8px;
   }

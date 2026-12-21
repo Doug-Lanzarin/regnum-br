@@ -8,7 +8,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { kv, store } from './audr.js'
 import { clientIp, ipKey, foreignOrigin, notBrowser, readJson, burst, forget } from './_guard.js'
-import { readWarlog, readHistory } from './warlog.js'
+import { readWarlog, readHistory, readHours } from './warlog.js'
 import { buildStrategy } from '../src/strategy.js'
 import { mergeWishes, SEED_WISHES } from '../src/balance.js'
 
@@ -59,9 +59,9 @@ const WM_KEY = `pnl:wm:${MY_REALM}`
 const WM_TTL_S = 120 * 24 * 3600
 
 async function strategy() {
-  const [warlog, hist, wmRaw] = await Promise.all([readWarlog(), readHistory(), kv.get(WM_KEY)])
+  const [warlog, hist, hours30, wmRaw] = await Promise.all([readWarlog(), readHistory(), readHours(), kv.get(WM_KEY)])
   const lastWm = Number(wmRaw) || undefined
-  const plan = buildStrategy({ warlog, hist, realm: MY_REALM, lastWm })
+  const plan = buildStrategy({ warlog, hist, hours30, realm: MY_REALM, lastWm })
   const cut = Date.now() - 14 * 24 * 3600 * 1000
   plan.myWishes = mergeWishes(warlog?.wishes ?? [], SEED_WISHES)
     .filter((w) => w.realm === MY_REALM && w.at >= cut)
@@ -411,7 +411,9 @@ const PAGE = `<!doctype html>
         + '<text class="lbl" x="' + Math.min(xx + 4, W - 64) + '" y="' + (row * 12 + 12) + '" style="fill:' + color + '">' + label + '</text>'
     }
     g += flag(s.now, 'agora', '#e8e6e1', 0)
-    if (b && b.filler) g += flag(b.filler.start, '① normal', '#e8e6e1', 1)
+    const shade = (st0, color) => st0.invasions.map((iv) => '<rect x="' + x(iv.start) + '" y="' + (top - 6) + '" width="' + Math.max(3, x(iv.end) - x(iv.start)) + '" height="' + (H - top - 10) + '" fill="' + color + '" fill-opacity=".2" rx="2"><title>' + RN[iv.target] + ' · ' + fmtD(iv.start) + '</title></rect>').join('')
+    if (b && b.filler) g += shade(b.filler, '#e8e6e1') + flag(b.filler.start, '① normal', '#e8e6e1', 1)
+    if (b && b.wm) g += shade(b.wm, '#e6b450')
     g += flag(wm.release, 'WM libera', '#e6b450', 2)
     if (b && b.wm) g += flag(b.wm.start, '② WM', '#e6b450', 3)
     return '<div class="chart"><svg width="' + W + '" height="' + H + '">' + g + '</svg></div>'
@@ -431,7 +433,7 @@ const PAGE = `<!doctype html>
       if (e > 24) g += band(0, e - 24, '#57ab5a', .14)
     }
     const b = s.plan.best
-    if (b) { const hh0 = b.wm.h; g += band(hh0, Math.min(3, 24 - hh0), '#e6b450', .22); if (hh0 + 3 > 24) g += band(0, hh0 + 3 - 24, '#e6b450', .22) }
+    if (b) for (const iv of (b.filler || b.wm).invasions) { const hh0 = iv.h; g += band(hh0, Math.min(3, 24 - hh0), '#e6b450', .22); if (hh0 + 3 > 24) g += band(0, hh0 + 3 - 24, '#e6b450', .22) }
     for (const v of [0.5, 1]) g += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#2a2d38"/>'
     for (const r of ['alsius', 'ignis', 'syrtis']) {
       const a = s.hours.act[r]
@@ -464,6 +466,68 @@ const PAGE = `<!doctype html>
     return '<div class="chart"><svg width="' + W + '" height="' + H + '">' + g + '</svg></div>'
   }
 
+  /** barras por noite para cada reino que falta: verde acima de 0 = boa, vermelho abaixo = ruim */
+  function nightChart(s, W) {
+    const dr = s.plan.dayRank, b = s.plan.best
+    const targets = (s.plan.missingNow.length ? s.plan.missingNow : ['alsius', 'ignis'])
+    const padL = 64, rowH = 70, gap = 14
+    const H = targets.length * (rowH + gap) + 16
+    const nights = []
+    for (let d = dr.from; d < dr.to; d += 864e5) nights.push(d)
+    const cw = (W - padL) / nights.length
+    const all = targets.flatMap((t) => dr.targets[t].map((x) => x.score))
+    const maxPos = Math.max(0.05, ...all.filter((v) => v > 0))
+    const maxNeg = Math.max(0.05, ...all.filter((v) => v < 0).map(Math.abs))
+    const inNight = (iv, t, day) => iv.target === t && iv.start >= day && iv.start < day + 864e5
+    const picked = (t, day) => [b && b.filler, b && b.wm].filter(Boolean).find((st0) => st0.invasions.some((iv) => inNight(iv, t, day)))
+    const pickedHour = (t, day) => { for (const st0 of [b && b.filler, b && b.wm].filter(Boolean)) for (const iv of st0.invasions) if (inNight(iv, t, day)) return iv.h; return null }
+    let g = ''
+    targets.forEach((t, k) => {
+      const y0 = k * (rowH + gap), mid = y0 + rowH / 2
+      g += '<text class="lbl" x="0" y="' + (mid + 4) + '"><tspan fill="' + COL[t] + '">● </tspan>' + RN[t] + '</text>'
+      g += '<line x1="' + padL + '" x2="' + W + '" y1="' + mid + '" y2="' + mid + '" stroke="#2a2d38"/>'
+      for (const x0 of dr.targets[t]) {
+        const i = Math.round((x0.day - dr.from) / 864e5)
+        if (i < 0 || i >= nights.length) continue
+        const bh = Math.max(3, Math.abs(x0.score) / (x0.score > 0 ? maxPos : maxNeg) * (rowH / 2 - 12))
+        const xx = padL + i * cw + 3, ww = Math.max(4, cw - 6)
+        const good = x0.score > 0
+        const pk = picked(t, x0.day)
+        const ph = pk ? pickedHour(t, x0.day) : null
+        g += '<rect x="' + xx + '" y="' + (good ? mid - bh : mid) + '" width="' + ww + '" height="' + bh + '" rx="3" fill="' + (good ? '#3fa45a' : '#e5534b') + '" fill-opacity="' + (pk ? 1 : 0.6) + '"' + (pk ? ' stroke="#e6b450" stroke-width="2"' : '') + '><title>' + RN[t] + ' · ' + fmtD(x0.start) + ' · Syrtis ' + x0.myTier + ' x ' + RN[t] + ' ' + x0.targetTier + '</title></rect>'
+        if (cw >= 26 || pk) g += '<text x="' + (xx + ww / 2) + '" y="' + (good ? mid - bh - 3 : mid + bh + 11) + '" text-anchor="middle"' + (pk ? ' class="lbl" style="fill:#e6b450"' : '') + '>' + (pk ? (pk === (b && b.filler) ? '① ' : '② ') : '') + hh(ph ?? x0.h) + '</text>'
+      }
+    })
+    let lastX = -1e9
+    nights.forEach((d, i) => { const xx = padL + i * cw + cw / 2; if (xx - lastX >= 40) { g += '<text x="' + xx + '" y="' + (H - 2) + '" text-anchor="middle">' + brtDay(d + 864e5 / 2) + '</text>'; lastX = xx } })
+    return '<div class="chart"><svg width="' + W + '" height="' + H + '">' + g + '</svg></div>'
+  }
+
+  /** mapa 7 x 24: verde = Syrtis conquista mais que os inimigos, vermelho = menos */
+  function weekChart(s, W) {
+    const wk = s.hours.week
+    if (!wk.ready) {
+      const pct = Math.min(100, Math.round(wk.days / 7 * 100))
+      return '<div class="muted" style="font-size:13px">Precisa de 7 dias de histórico de fortes (tem ' + Math.max(0, wk.days).toFixed(1) + '). Depois disso o plano passa a usar o dia da semana, com peso crescendo até 30 dias.</div>'
+        + '<div class="fort" style="grid-template-columns:1fr"><div class="bar"><span style="width:' + pct + '%"></span></div></div>'
+    }
+    const names = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+    const padL = 36, cell = (W - padL) / 24, rowH = 18
+    const H = 7 * (rowH + 2) + 14
+    const max = Math.max(0.01, ...wk.adv.flat().map(Math.abs))
+    let g = ''
+    wk.adv.forEach((row, d) => {
+      const y = d * (rowH + 2)
+      g += '<text class="lbl" x="0" y="' + (y + 13) + '">' + names[d] + '</text>'
+      row.forEach((v, h) => {
+        const a = Math.abs(v) / max
+        g += '<rect x="' + (padL + h * cell + 1).toFixed(1) + '" y="' + y + '" width="' + (cell - 2).toFixed(1) + '" height="' + rowH + '" rx="2" fill="' + (v > 0 ? '#3fa45a' : v < 0 ? '#e5534b' : '#1d2029') + '" fill-opacity="' + (v ? (0.15 + a * 0.85).toFixed(2) : 1) + '"><title>' + names[d] + ' ' + hh(h) + ': ' + (v > 0 ? 'Syrtis na frente' : v < 0 ? 'inimigos na frente' : 'empate') + '</title></rect>'
+      })
+    })
+    for (let h = 0; h < 24; h += 3) g += '<text x="' + (padL + h * cell) + '" y="' + (H - 1) + '">' + hh(h) + '</text>'
+    return '<div class="chart"><svg width="' + W + '" height="' + H + '">' + g + '</svg></div>'
+  }
+
   function renderPlan(s) {
     lastPlan = s
     const box = $('plan')
@@ -471,12 +535,19 @@ const PAGE = `<!doctype html>
     const wm = s.wm, b = s.plan.best, fw = s.fortWar
     const bal = Object.fromEntries(s.balanceNow.map((x) => [x.realm, x.tier]))
     const stLabel = { 'need-filler': 'falta 1 desejo normal', 'need-filler-late': 'próximo desejo: normal', 'waiting': 'intermediário feito ✔', 'ready': 'liberado ✔' }[wm.state]
-    const next = b ? (b.filler || b.wm) : null
+    const stepCard = (st0, title) => '<div class="kpi"><div class="l">' + title + '</div>'
+      + (st0.invasions.length
+        ? st0.invasions.map((iv) => '<div style="display:flex;align-items:center;gap:6px;margin-top:4px">' + chip(iv.target) + '<b style="font-size:15px">' + fmtD(iv.start) + '</b></div>').join('')
+        : '<div class="v" style="font-size:15px">sem invasão: gemas já no altar</div>')
+      + '<div class="s">desejo por volta de ' + fmtD(st0.wishAt) + '</div></div>'
+    const gh = s.plan.gemsHave || {}
+    const gemDots = (r) => { const n = gh[r] || 0; return '<span class="chip"><i style="background:' + COL[r] + '"></i>' + RN[r] + ' ' + '◆'.repeat(n) + '<span style="opacity:.3">' + '◆'.repeat(2 - n) + '</span></span>' }
     const lvlColor = { nenhuma: '#57ab5a', baixa: '#a6d36b', 'média': '#e6b450', alta: '#e5534b' }[fw.threat.level]
     let h = '<div class="kpis">'
       + '<div class="kpi"><div class="l">WM libera em</div><div class="v">' + left(wm.release - s.now) + '</div><div class="s">' + fmtD(wm.release) + ' · ' + stLabel + '</div></div>'
-      + (next ? '<div class="kpi"><div class="l">Próxima invasão (' + (b.filler ? '① normal' : '② WM') + ')</div><div class="v">' + fmtD(next.start) + '</div><div class="s">' + chip(next.target) + ' · ' + hh(next.h) + '–' + hh((next.h + 3) % 24) + '</div></div>' : '')
-      + (b && b.filler ? '<div class="kpi"><div class="l">Invasão do WM (②)</div><div class="v">' + fmtD(b.wm.start) + '</div><div class="s">' + chip(b.wm.target) + ' · ' + hh(b.wm.h) + '–' + hh((b.wm.h + 3) % 24) + '</div></div>' : '')
+      + '<div class="kpi"><div class="l">Gemas no altar de Syrtis</div><div class="v" style="display:flex;gap:4px;flex-wrap:wrap;font-size:15px">' + gemDots('alsius') + gemDots('ignis') + '</div><div class="s">' + (s.plan.missingNow.length ? 'falta invadir: ' + s.plan.missingNow.map((r) => RN[r]).join(' e ') : 'todas as gemas: pode desejar') + '</div></div>'
+      + (b && b.filler ? stepCard(b.filler, '① Desejo normal') : '')
+      + (b ? stepCard(b.wm, '② Desejo WM') : '')
       + '<div class="kpi"><div class="l">Balanço agora</div><div class="v" style="display:flex;gap:4px;flex-wrap:wrap;font-size:15px">' + ['syrtis', 'alsius', 'ignis'].map((r) => tchip(r, bal[r])).join('') + '</div><div class="s">Syrtis igual ou acima do inimigo mais forte por ' + (b ? b.balance.advHours : s.plan.baseline.advHours) + ' h nos próx. 10 dias</div></div>'
       + '<div class="kpi"><div class="l">Ameaça à muralha</div><div class="v" style="color:' + lvlColor + '">' + esc(fw.threat.level) + '</div><div class="s">' + (fw.threat.lost.length ? fw.threat.lost.map((f) => esc(f.name.replace('Fort ', '')) + ' com ' + RN[f.owner]).join(', ') : 'fortes em casa') + '</div></div>'
       + '</div>'
@@ -488,9 +559,12 @@ const PAGE = `<!doctype html>
       + '<div class="leg"><span><i style="background:' + GOOD[2] + '"></i>bom para Syrtis</span><span><i style="background:' + GOOD[1] + '"></i>um pouco bom</span><span><i style="background:' + GOOD[0] + '"></i>neutro</span><span><i style="background:' + GOOD[-1] + '"></i>um pouco ruim</span><span><i style="background:' + GOOD[-2] + '"></i>ruim para Syrtis</span></div>'
       + '<p class="muted" style="font-size:12px;margin:0 0 6px">Vantagem = balanço de Syrtis menos o do inimigo mais forte. Inimigo com balanço alto aparece em vermelho.</p>'
       + timeline(s, W)
-    if (s.plan.fillerOptions && s.plan.fillerOptions.length) h += '<div class="leg" style="margin-top:6px">Outras opções para ①: ' + s.plan.fillerOptions.map((o) => '<span class="chip">' + fmtD(o.filler.start) + ' · ' + RN[o.filler.target] + '</span>').join('') + '</div>'
+    if (s.plan.fillerOptions && s.plan.fillerOptions.length) h += '<div class="leg" style="margin-top:6px">Outras opções para ①: ' + s.plan.fillerOptions.map((o) => '<span class="chip">' + fmtD(o.filler.start) + ' · ' + o.filler.invasions.map((iv) => RN[iv.target]).join(' + ') + '</span>').join('') + '</div>'
     h += '<h3>Relógio do servidor <small>atividade de cada reino por hora (7 dias, Brasília)</small></h3>' + dayChart(s, W)
-    const oppBest = (r, hh0) => b && b.wm.target === r.realm && hh0 === b.wm.h
+    const chosen = b ? (b.filler || b.wm).invasions : []
+    const oppBest = (r, hh0) => chosen.some((iv) => iv.target === r.realm && iv.h === hh0)
+    h += '<h3>Melhor noite para invadir cada reino <small>noite = 12h às 12h · altura = qualidade · hora no topo</small></h3>' + nightChart(s, W)
+    h += '<h3>Dia da semana × horário <small>conquistas de Syrtis − inimigos, últimos ' + Math.round(s.hours.week.days) + ' de 30 dias</small></h3>' + weekChart(s, W)
     h += '<h3>Onde invadir <small>oportunidade por hora: Syrtis ativo, alvo fraco, sem contra-ataque do 3º reino</small></h3>'
       + heat(['alsius', 'ignis'].map((r) => ({ realm: r, vals: s.hours.opp[r] })), W, '#57ab5a', (v) => v > 0 ? 'boa (' + v.toFixed(2) + ')' : 'ruim', oppBest)
     h += '<h3>Quando atacam Syrtis <small>invasões, gemas e fortes de casa tomados por hora</small></h3>'
@@ -513,7 +587,8 @@ const PAGE = `<!doctype html>
     const myWall = s.myWall
     if (myWall) h += wallBox('syrtis', myWall.castle, myWall.forts, 'ameaça ' + esc(fw.threat.level))
     h += '</div>'
-    h += '<p class="muted" style="margin-top:14px">Monitor: ' + fmtD(s.generatedAt ? Date.parse(s.generatedAt) : 0) + ' · horários em Brasília · passe o mouse/toque nos gráficos para ver os detalhes.</p>'
+    h += '<div class="leg" style="margin-top:14px"><span class="chip">perfil por hora: ' + s.hours.profileDays + '/30 dias</span><span class="chip">histórico de fortes: ' + Math.max(0, Math.floor(s.hours.week.days)) + '/30 dias</span><span class="chip">balanço: últimos 10 dias de desejos</span></div>'
+    h += '<p class="muted" style="margin-top:8px">Monitor: ' + fmtD(s.generatedAt ? Date.parse(s.generatedAt) : 0) + ' · horários em Brasília · passe o mouse/toque nos gráficos para ver os detalhes.</p>'
     box.innerHTML = h
   }
   async function loadPlan() { try { renderPlan(await call('strategy')) } catch (e) { if (e.message) $('plan').innerHTML = '<span class="err">' + esc(e.message) + '</span>' } }

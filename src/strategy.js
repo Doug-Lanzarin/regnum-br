@@ -86,7 +86,7 @@ function balanceScore(wishes, realm, from, to) {
  * @param realm   reino do dono do painel ('syrtis')
  * @param lastWm  ms do último desejo WM do reino
  */
-export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Date.now() }) {
+export function buildStrategy({ warlog, hist, hours30, realm = 'syrtis', lastWm, now = Date.now() }) {
   const status = warlog?.status ?? {}
   const stats = warlog?.stats ?? {}
   const enemies = BALANCE_REALMS.filter((r) => r !== realm)
@@ -94,9 +94,20 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   lastWm = lastWm ?? DEFAULT_WM[realm] ?? wishes.find((w) => w.realm === realm)?.at ?? now - WEEK
   const wm = wmStatus(wishes, realm, lastWm, now)
 
-  // ----- atividade por hora (Brasília) -----
-  const act = Object.fromEntries(BALANCE_REALMS.map((r) => [r, toBrt(stats.byHourUtc7d?.activity?.[r])]))
-  const inv = toBrt(stats.byHourUtc7d?.invasions?.[realm])
+  // ----- perfil por hora (Brasília): média dos retratos diários de 7 dias guardados (até 30 dias) -----
+  const snaps = Object.entries(hours30?.days ?? {})
+    .filter(([day]) => Date.parse(day) >= now - 30 * D)
+    .map(([, v]) => v)
+  const profileOf = (key, r) => {
+    const list = [stats.byHourUtc7d?.[key]?.[r], ...snaps.map((x) => x?.[key]?.[r])].filter(Array.isArray)
+    const out = Array(24).fill(0)
+    for (const a of list) toBrt(a).forEach((v, h) => (out[h] += v / list.length))
+    return out
+  }
+  const snapDays = Object.keys(hours30?.days ?? {}).map(Date.parse).filter((t) => t >= now - 30 * D)
+  const profileDays = snapDays.length ? Math.min(30, Math.round((now - Math.min(...snapDays)) / D) + 7) : 7
+  const act = Object.fromEntries(BALANCE_REALMS.map((r) => [r, profileOf('activity', r)]))
+  const inv = profileOf('invasions', realm)
   const maxAct = Math.max(1, ...Object.values(act).flat().map((v) => v))
   const forts0 = status.forts ?? []
   const homeOf = new Map(forts0.map((f) => [f.id, f.home]))
@@ -106,8 +117,8 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   // ameaça: em que horário cada inimigo costuma invadir / tomar fortes de casa de Syrtis
   const threat = {}
   for (const e of enemies) {
-    const arr = toBrt(stats.byHourUtc7d?.invasions?.[e]).map((v) => v * 3)
-    const gems = toBrt(stats.byHourUtc7d?.gemsStolen?.[e])
+    const arr = profileOf('invasions', e).map((v) => v * 3)
+    const gems = profileOf('gemsStolen', e)
     gems.forEach((v, h) => (arr[h] += v))
     for (const r of rows0) if (r[2] === IDX[e] && r[3] === IDX[realm] && homeOf.get(r[1]) === realm) arr[brtHour(r[0] * 1000)] += 1
     threat[e] = arr
@@ -115,19 +126,33 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   const maxThreat = Math.max(1, ...enemies.flatMap((e) => threat[e]))
   const threatN = Object.fromEntries(enemies.map((e) => [e, threat[e].map((v) => v / maxThreat)]))
 
-  // dia da semana (só com 7+ dias de histórico): quanto Syrtis conquista em relação aos inimigos
-  const weekday = Array(7).fill(1)
-  if (histDays0 >= 7) {
-    const mine = Array(7).fill(0)
-    const them = Array(7).fill(0)
-    for (const r of rows0) {
-      const wd = new Date(r[0] * 1000 + BRT).getUTCDay()
-      if (r[2] === IDX[realm]) mine[wd]++
-      else them[wd]++
+  // dia da semana x hora (histórico de fortes dos últimos 30 dias): quem conquista o quê e quando
+  const cut30 = now / 1000 - 30 * 86400
+  const wdh = BALANCE_REALMS.map(() => Array.from({ length: 7 }, () => Array(24).fill(0)))
+  for (const r of rows0) {
+    if (r[0] < cut30) continue
+    const t = r[0] * 1000
+    wdh[r[2]][new Date(t + BRT).getUTCDay()][brtHour(t)] += r[4] ? 3 : 1 // invasão vale mais
+  }
+  const histDays30 = Math.min(30, histDays0)
+  const weekW = histDays30 >= 7 ? Math.min(1, histDays30 / 30) * 0.45 : 0 // peso cresce até 30 dias
+  const wdWin = (r, wd, h) => {
+    let s2 = 0
+    for (let i = 0; i < WINDOW_H; i++) {
+      const hh = h + i
+      s2 += wdh[IDX[r]][(wd + Math.floor(hh / 24)) % 7][hh % 24]
     }
-    const ratio = mine.map((m, i) => (m + 1) / (them[i] / 2 + 1))
-    const avg = sum(ratio) / 7
-    ratio.forEach((v, i) => (weekday[i] = Math.max(0.8, Math.min(1.2, v / avg))))
+    return s2
+  }
+  const maxWdh = Math.max(1, ...wdh.flat(2))
+  // vantagem de Syrtis por dia da semana e hora (para o gráfico): conquistas de Syrtis - média dos inimigos
+  const weekAdv = Array.from({ length: 7 }, (_, wd) =>
+    Array.from({ length: 24 }, (_, h) => (wdh[IDX[realm]][wd][h] - (wdh[IDX[enemies[0]]][wd][h] + wdh[IDX[enemies[1]]][wd][h]) / 2) / maxWdh),
+  )
+  const weekFit = (target, wd, h) => {
+    if (!weekW) return 0
+    const other = enemies.find((e) => e !== target)
+    return (weekW * (wdWin(realm, wd, h) - wdWin(target, wd, h) - 0.5 * wdWin(other, wd, h))) / (maxWdh * WINDOW_H)
   }
 
   // oportunidade por hora para cada alvo: Syrtis ativo, alvo pouco ativo,
@@ -141,71 +166,112 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
     return mine - them + past - counter
   }
 
-  // ----- janelas de invasão (dia x hora x alvo), com o balanço previsto -----
-  const windows = (from, to, plannedWishes) => {
-    const list = []
-    for (let day = brtMidnight(from); day < to; day += D) {
-      for (let h = 0; h < 24; h++) {
-        const start = day + h * H
+  // ----- gemas: para desejar, Syrtis precisa das 6 (as 2 dele + 2 de cada inimigo) -----
+  const gemsHave = Object.fromEntries(
+    enemies.map((e) => [e, (status.gems ?? []).filter((g) => g.holder === realm && g.realm === e).length]),
+  )
+  const missingNow = enemies.filter((e) => gemsHave[e] < 2)
+
+  // "noite" de jogo: de 12:00 a 12:00 (Brasília), para as invasões da madrugada ficarem juntas
+  const sessionStart = (ms) => brtMidnight(ms + 12 * H) - 12 * H
+  // melhores janelas de UM alvo em cada noite
+  const dayWindows = (target, from, to, ws) => {
+    const out = []
+    for (let day = sessionStart(from); day < to; day += D) {
+      const cands = []
+      for (let k = 0; k < 24; k++) {
+        const start = day + k * H
+        const h = brtHour(start)
         if (start < from || start >= to) continue
-        const b = computeBalance(plannedWishes, start)
+        const b = computeBalance(ws, start)
         const tierOf = (r) => b.find((x) => x.realm === r).tier
-        for (const target of enemies) {
-          const fit = hourFit(target, h)
-          const wd = weekday[new Date(start + BRT).getUTCDay()]
-          const score = (fit + tierOf(realm) * 0.12 - tierOf(target) * 0.12) * (fit > 0 ? wd : 1 / wd)
-          list.push({ start, end: start + WINDOW_H * H, target, score, fit, myTier: tierOf(realm), targetTier: tierOf(target), h })
-        }
+        const fit = hourFit(target, h) + weekFit(target, new Date(start + BRT).getUTCDay(), h)
+        const score = fit + tierOf(realm) * 0.12 - tierOf(target) * 0.12
+        cands.push({ start, end: start + WINDOW_H * H, target, score, fit, myTier: tierOf(realm), targetTier: tierOf(target), h })
       }
+      if (cands.length) out.push({ day, cands: cands.sort((x, y) => y.score - x.score) })
     }
-    // melhor janela por dia (sem repetir o mesmo dia)
-    const byDay = new Map()
-    for (const w of list) {
-      const k = brtMidnight(w.start)
-      if (!byDay.has(k) || byDay.get(k).score < w.score) byDay.set(k, w)
+    return out
+  }
+
+  // um "passo" = as invasões de um dia (uma por reino que falta, em horários que não se sobrepõem) + o desejo
+  const WISH_AFTER = 2 * H // o desejo sai ~2 h depois do começo da última invasão
+  const steps = (from, to, ws, targets) => {
+    if (!targets.length) return [{ start: from, end: from, wishAt: from, invasions: [], score: 0.5 }]
+    const per = Object.fromEntries(targets.map((t) => [t, new Map(dayWindows(t, from, to, ws).map((d) => [d.day, d.cands]))]))
+    const days = [...per[targets[0]].keys()].filter((d) => targets.every((t) => per[t].has(d)))
+    const out = []
+    for (const day of days) {
+      const order = [...targets].sort((x, y) => per[y].get(day)[0].score - per[x].get(day)[0].score)
+      const invasions = []
+      for (const t of order) {
+        // horário sem sobrepor e perto da outra invasão (gema roubada pode ser recuperada se demorar)
+        const cands = per[t].get(day)
+          .filter((c) => invasions.every((o) => Math.abs(o.start - c.start) >= WINDOW_H * H))
+          .map((c) => ({ c, v: c.score - invasions.reduce((acc, o) => acc + Math.max(0, Math.abs(o.start - c.start) / H - WINDOW_H) * 0.04, 0) }))
+          .sort((x, y) => y.v - x.v)
+        if (cands[0]) invasions.push(cands[0].c)
+      }
+      if (invasions.length < targets.length) continue
+      invasions.sort((x, y) => x.start - y.start)
+      const wishAt = invasions[invasions.length - 1].start + WISH_AFTER
+      if (wishAt > to + WISH_AFTER) continue
+      out.push({ start: invasions[0].start, end: invasions[invasions.length - 1].end, wishAt, invasions, score: sum(invasions.map((i) => i.score)) / invasions.length })
     }
-    return [...byDay.values()].sort((a, b) => b.score - a.score)
+    return out.sort((x, y) => y.score - x.score)
   }
 
   // ----- plano do desejo WM -----
   const horizon = Math.max(now, wm.release) + 10 * D
   const baseline = balanceScore(wishes, realm, now, horizon)
-  const plan = { baseline }
-  const WISH_AFTER = 2 * H // o desejo sai ~2 h depois do começo da janela
+  const plan = { baseline, gemsHave, missingNow }
   if (wm.state === 'need-filler' || wm.state === 'need-filler-late') {
-    // a janela do intermediário precisa terminar antes da liberação (com folga)
-    const fillerTo = wm.state === 'need-filler' ? wm.release - (WINDOW_H + 1) * H : now + 7 * D
-    const fillerCands = windows(now + H, fillerTo, wishes).slice(0, 8)
+    // o desejo normal precisa sair antes da liberação do WM (com folga)
+    const fillerTo = wm.state === 'need-filler' ? wm.release - H - WISH_AFTER : now + 7 * D
+    const fillerCands = steps(now + H, fillerTo, wishes, missingNow).slice(0, 8)
     const scored = []
     let best = null
     for (const f of fillerCands) {
-      const withFiller = mergeWishes(wishes, [{ realm, at: f.start + WISH_AFTER }])
-      const wmFrom = Math.max(wm.release, f.start + WISH_AFTER + H)
-      const wmWin = windows(wmFrom, wmFrom + 3 * D, withFiller)[0]
-      if (!wmWin) continue
-      const all = mergeWishes(withFiller, [{ realm, at: wmWin.start + WISH_AFTER }])
+      const withFiller = mergeWishes(wishes, [{ realm, at: f.wishAt }])
+      // depois de um desejo as gemas voltam aos reinos: o WM precisa invadir os dois de novo
+      const wmFrom = Math.max(wm.release, f.wishAt + H)
+      const wmStep = steps(wmFrom, wmFrom + 3 * D, withFiller, enemies)[0]
+      if (!wmStep) continue
+      const all = mergeWishes(withFiller, [{ realm, at: wmStep.wishAt }])
       const bal = balanceScore(all, realm, now, horizon)
-      // balanço pesa mais que o horário; WM mais cedo é melhor (mantém o ciclo de 7 dias)
-      const delayDays = (wmWin.start - wm.release) / D
-      const total = bal.score / 24 + f.score * 3 + wmWin.score * 3 - delayDays * 1.5
-      const opt = { total, filler: f, wm: wmWin, balance: bal, wishes: all }
+      const delayDays = (wmStep.start - wm.release) / D
+      const total = bal.score / 24 + f.score * 3 + wmStep.score * 3 - delayDays * 1.5
+      const opt = { total, filler: f, wm: wmStep, balance: bal, wishes: all }
       scored.push(opt)
       if (!best || total > best.total) best = opt
     }
     plan.best = best
-    // outras opções de dia para o intermediário (caso o melhor não dê)
     plan.fillerOptions = scored
       .filter((o) => o !== best)
       .sort((a, b) => b.total - a.total)
       .slice(0, 3)
-      .map((o) => ({ filler: o.filler, wm: o.wm, highHours: o.balance.highHours }))
+      .map((o) => ({ filler: o.filler, wm: o.wm, advHours: o.balance.advHours }))
   } else {
     const wmFrom = Math.max(now + H, wm.release)
-    const wmWin = windows(wmFrom, wmFrom + 3 * D, wishes)[0]
-    if (wmWin) {
-      const all = mergeWishes(wishes, [{ realm, at: wmWin.start + WISH_AFTER }])
-      plan.best = { filler: null, wm: wmWin, balance: balanceScore(all, realm, now, horizon), wishes: all }
+    // se o desejo normal já foi feito, o WM usa as gemas que faltam agora
+    const wmStep = steps(wmFrom, wmFrom + 3 * D, wishes, missingNow)[0]
+    if (wmStep) {
+      const all = mergeWishes(wishes, [{ realm, at: wmStep.wishAt }])
+      plan.best = { filler: null, wm: wmStep, balance: balanceScore(all, realm, now, horizon), wishes: all }
     }
+  }
+
+  // melhor dia para cada reino (gráfico): do agora até 1 dia depois do WM planejado
+  const rankTo = Math.max(now + 3 * D, (plan.best?.wm?.end ?? wm.release) + D)
+  plan.dayRank = {
+    from: sessionStart(now),
+    to: rankTo,
+    targets: Object.fromEntries(
+      enemies.map((e) => [e, dayWindows(e, now + H, rankTo, plan.best?.wishes ?? wishes).map((d) => {
+        const w = d.cands[0]
+        return { day: d.day, start: w.start, h: w.h, score: w.score, myTier: w.myTier, targetTier: w.targetTier }
+      })]),
+    ),
   }
 
   // linha do tempo do balanço (viradas às 21:00 de Brasília), sem plano x com plano
@@ -358,7 +424,8 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
     act: Object.fromEntries(BALANCE_REALMS.map((r) => [r, act[r].map((v) => v / maxAct)])),
     threat: threatN,
     opp: Object.fromEntries(enemies.map((e) => [e, Array.from({ length: 24 }, (_, h) => hourFit(e, h))])),
-    weekday: histDays0 >= 7 ? weekday : null,
+    week: { ready: weekW > 0, days: histDays30, adv: weekAdv },
+    profileDays,
   }
 
   return {

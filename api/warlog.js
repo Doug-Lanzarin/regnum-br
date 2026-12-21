@@ -18,6 +18,9 @@ const MAX_BYTES = 900_000
 // cada troca vira [segundos, fortId, novo dono, dono anterior, invasão] — base dos gráficos
 const HIST_KEY = 'warlog:hist'
 let memoryHist = null
+// retrato diário da atividade por hora (o monitor só manda os últimos 7 dias): base dos 30 dias
+const HOURS_KEY = 'warlog:hours'
+let memoryHours = null
 
 function findEnv(suffix, fallback) {
   if (process.env[fallback]) return process.env[fallback]
@@ -77,6 +80,12 @@ async function readBody(req) {
 export async function readWarlog() {
   const raw = await readRaw()
   return raw ? JSON.parse(raw) : null
+}
+
+/** Retratos diários da atividade por hora (até 35 dias), usados pelo painel do admin */
+export async function readHours() {
+  const raw = await cached('warlog:hours', 300_000, async () => (persistent ? await redis(['GET', HOURS_KEY]) : memoryHours))
+  return raw ? JSON.parse(raw) : { days: {} }
 }
 
 /** Histórico compacto das trocas de fortes (usado pelo painel do admin) */
@@ -177,6 +186,31 @@ export default async function handler(req, res) {
         }
       } catch (err) {
         console.error('warlog hist:', err)
+      }
+      // 1 retrato por dia (UTC) do perfil por hora de 7 dias
+      try {
+        const byHour = body.stats?.byHourUtc7d
+        const today = new Date().toISOString().slice(0, 10)
+        if (byHour && typeof byHour === 'object') {
+          const old = await readHours()
+          if (!old.days?.[today]) {
+            const cutDay = new Date(Date.now() - (HIST_DAYS + 1) * 86400_000).toISOString().slice(0, 10)
+            const days = Object.fromEntries(Object.entries(old.days ?? {}).filter(([d]) => d >= cutDay))
+            days[today] = {
+              activity: byHour.activity ?? null,
+              invasions: byHour.invasions ?? null,
+              gemsStolen: byHour.gemsStolen ?? null,
+            }
+            const value = JSON.stringify({ days })
+            if (value.length < 400_000) {
+              if (persistent) await redis(['SET', HOURS_KEY, value, 'EX', String((HIST_DAYS + 5) * 86400)])
+              else memoryHours = value
+              forget('warlog:hours')
+            }
+          }
+        }
+      } catch (err) {
+        console.error('warlog hours:', err)
       }
       return send(200, { ok: true })
     }

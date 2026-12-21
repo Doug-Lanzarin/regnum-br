@@ -718,5 +718,6 @@ export default {
   "Espada Ancestral de Magnanita (Artesão)": "Espada Ancestral de Magnanita (Artesano)",
   "Machado Ancestral de Magnanita (Artesão)": "Hacha Ancestral de Magnanita (Artesano)",
   "Lança Ancestral de Magnanita (Artesão)": "Lanza Ancestral de Magnanita (Artesano)",
-  "Martelo Ancestral de Magnanita (Artesão)": "Martillo Ancestral de Magnanita (Artesano)"
+  "Martelo Ancestral de Magnanita (Artesão)": "Martillo Ancestral de Magnanita (Artesano)",
+  "Seu fuso": "Tu zona horaria"
 }

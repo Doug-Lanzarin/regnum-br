@@ -29,7 +29,8 @@ import { ALGAROS_JEWELS } from './algarosJewels.js'
 import { BOSS_WEAPONS } from './bossWeapons.js'
 import { MAGNANITA_WEAPONS } from './magnanitaWeapons.js'
 import { CRAFTING_GROUPS, formatCraftTime, formatGameTime } from './crafting.js'
-import { formatBrasilia, nextXymeraldReset } from './xymerald.js'
+import { nextXymeraldReset } from './xymerald.js'
+import { LOCAL_TZ, tzAbbr, formatUtc } from './timezone.js'
 import { bzStatus, bzWeek, bzWindowsOfDay } from './battlezone.js'
 import { t, tb, LOCALE, hourText } from './i18n.js'
 import LangSwitch from './LangSwitch.jsx'
@@ -1052,16 +1053,16 @@ function agoShort(ms) {
 
 const shortWhenFmt = (timeZone) =>
   new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const localShort = shortWhenFmt(undefined)
-const brtShort = shortWhenFmt('America/Sao_Paulo')
+const localShort = shortWhenFmt(LOCAL_TZ)
 const shortWhen = (fmt, ms) => {
   const s = fmt.format(new Date(ms)).replace(/[.,]/g, '')
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-const brtHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+// horas no fuso do navegador (a grade da BZ é em UTC)
+const localHour = new Intl.DateTimeFormat('en-GB', { timeZone: LOCAL_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const hourLabel = (ms) => {
-  const [h, m] = brtHour.format(new Date(ms)).split(':')
+  const [h, m] = localHour.format(new Date(ms)).split(':')
   return hourText(h, m)
 }
 
@@ -1076,7 +1077,7 @@ const swordsIcon = (
 function BzCard({ now }) {
   const { active, current, next } = bzStatus(now)
   const target = active ? current.end : next.start
-  const today = bzWindowsOfDay(now)
+  const today = bzWindowsOfDay(now, LOCAL_TZ)
   const nextIsToday = !active && today.some((w) => w.start === next.start)
   return (
     <a
@@ -1084,6 +1085,7 @@ function BzCard({ now }) {
       href="#inicio/bz"
       aria-label={t('Ver todos os horários da Battlezone')}
       style={{ '--realm-color': active ? '#6fd67f' : '#f2b84b' }}
+      title={formatUtc(target)}
     >
       <div className="bz-main">
         <span className="hd-kicker">
@@ -1096,12 +1098,12 @@ function BzCard({ now }) {
             <span>
               {active
                 ? t('termina às {h}', { h: hourLabel(current.end) })
-                : t('abre {d} às {h}', { d: nextIsToday ? t('hoje') : shortWhen(brtShort, next.start).split(' ')[0], h: hourLabel(next.start) })}
+                : t('abre {d} às {h}', { d: nextIsToday ? t('hoje') : shortWhen(localShort, next.start).split(' ')[0], h: hourLabel(next.start) })}
             </span>
           </div>
         </div>
         <RollingText text={formatDuration(target - now)} className="hd-time" />
-        <span className="hd-at">{active ? t('para terminar') : t('para abrir')} · BRT</span>
+        <span className="hd-at">{active ? t('para terminar') : t('para abrir')} · {tzAbbr(target)}</span>
       </div>
       <div className="bz-today">
         <span className="bz-today-label">{t('Hoje')}</span>
@@ -1122,7 +1124,7 @@ function BzCard({ now }) {
 }
 
 const BZ_ZONES = [
-  { id: 'brt', label: 'Brasília', tz: 'America/Sao_Paulo' },
+  { id: 'local', label: 'Seu fuso', tz: LOCAL_TZ },
   { id: 'utc', label: 'UTC (jogo)', tz: 'UTC' },
 ]
 
@@ -1130,9 +1132,9 @@ const BZ_ZONES = [
 function BzPage({ now }) {
   const [zoneId, setZoneId] = useState(() => {
     try {
-      return localStorage.getItem('regnum-br:bz-zone') === 'utc' ? 'utc' : 'brt'
+      return localStorage.getItem('regnum-br:bz-zone') === 'utc' ? 'utc' : 'local'
     } catch {
-      return 'brt'
+      return 'local'
     }
   })
   const zone = BZ_ZONES.find((z) => z.id === zoneId)
@@ -1188,6 +1190,7 @@ function BzPage({ now }) {
         {BZ_ZONES.map((z) => (
           <button key={z.id} type="button" className={`lwl-chip ${z.id === zoneId ? 'on' : ''}`} aria-pressed={z.id === zoneId} onClick={() => pick(z.id)}>
             {t(z.label)}
+            {z.id === 'local' && ` · ${tzAbbr(now)}`}
           </button>
         ))}
       </div>
@@ -1238,8 +1241,8 @@ function HomeTimers({ first, now }) {
           </div>
         </div>
         <RollingText text={formatDuration(first.cycle.remaining)} className="hd-time" />
-        <span className="hd-at" title={formatDate(first.cycle.next)}>
-          {shortWhen(localShort, first.cycle.next)}
+        <span className="hd-at" title={formatUtc(first.cycle.next)}>
+          {shortWhen(localShort, first.cycle.next)} · {tzAbbr(first.cycle.next)}
         </span>
       </a>
       <div className="hd-card xy" style={{ '--realm-color': '#5ee0c1' }}>
@@ -1252,8 +1255,8 @@ function HomeTimers({ first, now }) {
           </div>
         </div>
         <RollingText text={formatDuration(resetAt - now)} className="hd-time" />
-        <span className="hd-at" title={`${formatBrasilia(resetAt)} (${t('horário de Brasília')})`}>
-          {shortWhen(brtShort, resetAt)} · BRT
+        <span className="hd-at" title={formatUtc(resetAt)}>
+          {shortWhen(localShort, resetAt)} · {tzAbbr(resetAt)}
         </span>
       </div>
       <BzCard now={now} />
@@ -1396,7 +1399,7 @@ export default function App() {
 
       {(tab === 'inicio' || tab === 'epicos') && (
         <footer className="foot">
-          {t('Horários no fuso do seu dispositivo')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          {t('Horários no fuso do seu dispositivo')} · {LOCAL_TZ} ({tzAbbr(now)})
         </footer>
       )}
 

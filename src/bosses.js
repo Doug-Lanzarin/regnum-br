@@ -1,10 +1,11 @@
 import { t, LOCALE } from './i18n.js'
+import { LOCAL_TZ } from './timezone.js'
 
 // Tempo de respawn de cada chefe: 61 horas
 export const RESPAWN_HOURS = 61
 export const RESPAWN_MS = RESPAWN_HOURS * 60 * 60 * 1000
 
-// Horários informados no fuso de Brasília (UTC-03:00)
+// Último spawn de cada chefe em UTC (informados em Brasília, UTC-03:00); o site mostra no fuso do navegador
 export const BOSSES = [
   {
     id: 'evendim',
@@ -12,7 +13,7 @@ export const BOSSES = [
     realm: 'Syrtis',
     color: '#6fd67f',
     icon: './bosses/evendim.webp',
-    lastSpawn: '2026-11-20T17:58:00-03:00',
+    lastSpawn: '2026-11-20T20:58:00Z', // 20/11 17:58 em Brasília
   },
   {
     id: 'thorkul',
@@ -20,7 +21,7 @@ export const BOSSES = [
     realm: 'Alsius',
     color: '#7cb8f0',
     icon: './bosses/thorkul.webp',
-    lastSpawn: '2026-11-20T04:00:00-03:00',
+    lastSpawn: '2026-11-20T07:00:00Z', // 20/11 04:00 em Brasília
   },
   {
     id: 'daenrha',
@@ -28,7 +29,7 @@ export const BOSSES = [
     realm: 'Ignis',
     color: '#ff8a50',
     icon: './bosses/daen.webp',
-    lastSpawn: '2026-11-18T15:12:00-03:00',
+    lastSpawn: '2026-11-18T18:12:00Z', // 18/11 15:12 em Brasília
   },
 ]
 
@@ -60,6 +61,7 @@ export const pad = (n) => String(n).padStart(2, '0')
 
 
 const dateFmt = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: LOCAL_TZ,
   hourCycle: 'h23',
   weekday: 'short',
   day: '2-digit',

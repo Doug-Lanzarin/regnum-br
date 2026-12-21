@@ -718,5 +718,6 @@ export default {
   "Espada Ancestral de Magnanita (Artesão)": "Ancestral Magnanite Sword (Artisan)",
   "Machado Ancestral de Magnanita (Artesão)": "Ancestral Magnanite Axe (Artisan)",
   "Lança Ancestral de Magnanita (Artesão)": "Ancestral Magnanite Spear (Artisan)",
-  "Martelo Ancestral de Magnanita (Artesão)": "Ancestral Magnanite Hammer (Artisan)"
+  "Martelo Ancestral de Magnanita (Artesão)": "Ancestral Magnanite Hammer (Artisan)",
+  "Seu fuso": "Your time zone"
 }

@@ -35,14 +35,14 @@ export function bzStatus(now) {
 }
 
 /** Janelas que caem no dia (no fuso indicado) do instante `now` */
-export function bzWindowsOfDay(now, timeZone = 'America/Sao_Paulo') {
+export function bzWindowsOfDay(now, timeZone = 'UTC') {
   const key = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
   const today = key(now)
   return windowsAround(now).filter((w) => key(w.start) === today)
 }
 
 /** Próximos 7 dias (a partir de hoje no fuso indicado), cada um com suas janelas */
-export function bzWeek(now, timeZone = 'America/Sao_Paulo') {
+export function bzWeek(now, timeZone = 'UTC') {
   const key = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
   const days = new Map()
   for (const w of windowsAround(now)) {

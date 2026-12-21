@@ -113,6 +113,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 const DATA = '/3dViewer/data/'
 const DEBUG_NOANIM = new URLSearchParams(location.search).has('bind')
+const DEBUG_HEAD = new URLSearchParams(location.search).has('head')
 const $ = (id) => document.getElementById(id)
 const stage = $('stage')
 const hint = $('hint')
@@ -132,6 +133,7 @@ controls.target.set(0, 0.98, 0)
 controls.minDistance = 1.2
 controls.maxDistance = 9
 controls.maxPolarAngle = Math.PI * 0.55
+if (DEBUG_HEAD) { controls.target.set(0, 1.5, 0); camera.position.set(0.45, 1.6, 1.0); controls.minDistance = 0.3 }
 scene.add(new THREE.HemisphereLight(0xffffff, 0x404858, 2.1))
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 3, 3); scene.add(key)
 const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-2, 1.5, 2); scene.add(fill)
@@ -156,6 +158,7 @@ function resize() {
   camera.aspect = w / h
   camera.updateProjectionMatrix()
   // tela em pé (celular): afasta a câmera para caber o personagem inteiro
+  if (DEBUG_HEAD) return
   const dist = camera.aspect < 0.9 ? 4.6 / Math.max(camera.aspect, 0.5) * 0.78 : 4.6
   camera.position.sub(controls.target).setLength(dist).add(controls.target)
 }
@@ -171,6 +174,7 @@ function tex(name) {
     const t = texLoader.load(DATA + 'tex/' + name + '.webp')
     t.colorSpace = THREE.SRGBColorSpace
     t.flipY = false
+    t.wrapS = t.wrapT = THREE.RepeatWrapping  // rosto e cabelo usam UV fora de 0–1
     t.anisotropy = 4
     texCache.set(name, t)
   }
@@ -289,6 +293,49 @@ function options(s) {
 const itemKey = (x) => x.id ?? x.nome
 function findItem(s, k) { return options(s).find((x) => String(itemKey(x)) === String(k)) }
 
+// Couro cabeludo: o cabelo das personagens é uma "touca" parcial; no jogo o resto da cabeça
+// aparece com a cor do cabelo. Pinta, na pose base, o topo da cabeça e as laterais/nuca atrás do rosto.
+function scalpShader(m) {
+  m.userData.scalp = { on: { value: 0 }, color: { value: new THREE.Color() }, ref: { value: new THREE.Vector3() } }
+  m.onBeforeCompile = (sh) => {
+    const u = m.userData.scalp
+    sh.uniforms.uScalpOn = u.on; sh.uniforms.uScalpColor = u.color; sh.uniforms.uHeadRef = u.ref
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBindPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBindPos = position;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBindPos; uniform float uScalpOn; uniform vec3 uScalpColor; uniform vec3 uHeadRef;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (uScalpOn > 0.5) {
+          float crown = uHeadRef.x, nose = uHeadRef.y, h = uHeadRef.z;
+          float top = smoothstep(crown - 0.26 * h, crown - 0.22 * h, vBindPos.y);
+          float side = smoothstep(crown - 0.62 * h, crown - 0.56 * h, vBindPos.y) * smoothstep(nose + 0.42 * h, nose + 0.52 * h, vBindPos.z);
+          float k = max(top, side);
+          float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uScalpColor * (0.5 + 0.6 * l), k);
+        }`)
+  }
+  m.customProgramCacheKey = () => 'scalp2'
+}
+
+// topo da cabeça, ponta do nariz e altura da cabeça (pose base) a partir das partes do rosto
+function headRef(g, part) {
+  const pos = g.attributes.position, idx = g.index
+  let crown = -Infinity
+  for (let i = part.start; i < part.start + part.count; i++) crown = Math.max(crown, pos.getY(idx.getX(i)))
+  let nose = Infinity, chin = Infinity
+  for (let i = part.start; i < part.start + part.count; i++) {
+    const v = idx.getX(i), y = pos.getY(v)
+    if (y > crown - 0.3) { nose = Math.min(nose, pos.getZ(v)) }
+  }
+  // queixo: ponto mais baixo da frente do rosto
+  for (let i = part.start; i < part.start + part.count; i++) {
+    const v = idx.getX(i), y = pos.getY(v), z = pos.getZ(v)
+    if (y > crown - 0.35 && z < nose + 0.05) chin = Math.min(chin, y)
+  }
+  return new THREE.Vector3(crown, nose, Math.max(0.15, crown - chin))
+}
+
 async function buildAvatar() {
   const a = curAvatar()
   if (!a) return
@@ -306,7 +353,9 @@ async function buildAvatar() {
     g.clearGroups()
     const mats = meta.parts.map((p, i) => {
       g.addGroup(p.start, p.count, i)
-      return new THREE.MeshPhongMaterial({ side: THREE.DoubleSide })
+      const m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide })
+      if (p.name === 'face') { scalpShader(m); m.userData.scalp.ref.value.copy(headRef(g, p)) }
+      return m
     })
     const body = new THREE.SkinnedMesh(g, mats)
     body.frustumCulled = false
@@ -319,6 +368,11 @@ async function buildAvatar() {
     avatarObj = { group, body, boneByName, rest, parts: meta.parts, mixer: new THREE.AnimationMixer(group), attached: [], anim: null }
     scene.add(group)
     await applyEquipment()
+    if (DEBUG_HEAD) {
+      group.updateMatrixWorld(true)
+      const hp = boneByName.get('bip01 head').getWorldPosition(new THREE.Vector3())
+      controls.target.copy(hp); camera.position.set(hp.x + 0.35, hp.y + 0.05, hp.z + 0.75)
+    }
     hint.style.display = 'none'
   } catch (err) {
     console.error(err)
@@ -326,12 +380,20 @@ async function buildAvatar() {
   }
 }
 
+// escala por raça, como no app (grip = armas/escudos, hscale = capacete). Alguns avatares não trazem o valor:
+// usa o de outro avatar da mesma raça e sexo.
+function avatarScale(a, k) {
+  if (a[k] != null) return a[k]
+  const o = catalog.avatars.find((x) => x.raca === a.raca && x.sexo === a.sexo && x[k] != null)
+  return o ? o[k] : 1
+}
+
 async function attach(meshName, boneName, pieces, extra = {}) {
   const { meta, geometry } = await loadMesh(meshName)
   const target = avatarObj.boneByName.get(boneName)
   if (!target) return null
   const sk = makeBones(meta, 'eq_')
-  sk.roots.forEach((r) => target.add(r))
+  sk.roots.forEach((r) => { if (extra.scale && extra.scale !== 1) r.scale.multiplyScalar(extra.scale); target.add(r) })
   const g = geometry.clone()
   let mats
   if (meta.parts.length > 1) {
@@ -386,7 +448,14 @@ async function applyEquipment() {
     const piece = partTex[p.name]
     const beard = p.name === 'facial_hair' || p.name === 'beard'
     let t, cutout = false
-    if (p.name === 'face') t = tex(a.face_tex)
+    if (p.name === 'face') {
+      t = tex(a.face_tex)
+      const sc = m.userData.scalp
+      if (sc) {
+        sc.on.value = a.hair_mesh && a.sexo === 'F' && !pick('helmet') ? 1 : 0
+        if (a.hair_color) sc.color.value.setRGB(...a.hair_color, THREE.SRGBColorSpace)
+      }
+    }
     else if (beard) { t = tex(a.beard_tex) || tex(a.body_tex); cutout = true }
     else if (piece) { t = tex(piece.tex); cutout = piece.cutout || piece.blend === 'cutout' }
     else { t = tex(a.body_tex); cutout = true }
@@ -401,13 +470,14 @@ async function applyEquipment() {
 
   // peças presas em ossos
   const jobs = []
+  const grip = avatarScale(a, 'grip'), hs = avatarScale(a, 'hscale')
   const helmet = pick('helmet')
-  if (helmet) jobs.push(attach(helmet.mesh, helmet.bone, helmet.pieces))
+  if (helmet) jobs.push(attach(helmet.mesh, helmet.bone, helmet.pieces, { scale: hs }))
   else if (a.hair_mesh) jobs.push(attach(a.hair_mesh, 'hair', [{ tex: a.hair_tex, cutout: true }], { color: a.hair_color }))
   const weapon = pick('weapon')
-  if (weapon) jobs.push(attach(weapon.mesh, weapon.bone, weapon.pieces))
+  if (weapon) jobs.push(attach(weapon.mesh, weapon.bone, weapon.pieces, { scale: grip }))
   const shield = state.cls === 'guerrero' ? pick('shield') : null
-  if (shield) jobs.push(attach(shield.mesh, shield.bone, shield.pieces))
+  if (shield) jobs.push(attach(shield.mesh, shield.bone, shield.pieces, { scale: grip }))
   const quiver = state.cls === 'arquero' ? pick('quiver') : null
   if (quiver) jobs.push(attach('q' + quiver.id + '_' + quiver.pieces[0].part, quiver.bone, quiver.pieces))
   const done = (await Promise.all(jobs.map((j) => j.catch((e) => { console.warn(e); return null })))).filter(Boolean)

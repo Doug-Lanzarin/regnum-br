@@ -139,6 +139,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const BASE = '/3dViewer/assets/'
 // modelos já extraídos (lidos de models.json; os demais do catálogo aparecem como "sem modelo")
@@ -257,10 +258,16 @@ async function loadItem(keyName) {
     current = gltf.scene
     current.traverse((o) => {
       if (!o.isMesh) return
-      const g = o.geometry
-      if (!g.attributes.normal) g.computeVertexNormals()
+      let g = o.geometry
+      if (!g.attributes.normal) {
+        // sem normais no arquivo: junta vértices repetidos para o sombreamento sair liso, não facetado
+        g = o.geometry = mergeVertices(g)
+        g.computeVertexNormals()
+      }
       const base = Array.isArray(o.material) ? o.material[0] : o.material
       base.side = THREE.DoubleSide
+      // o glTF assume metal=1 quando o arquivo não diz nada: deixava tudo escuro
+      if ('metalness' in base) { base.metalness = 0; base.roughness = 0.85 }
       // GLB do extrator: uma submalha por parte, nó nomeado "parte|shader|tex"
       const tag = [o.name, o.parent?.name].find((n) => n && n.includes('|'))
       if (tag) {

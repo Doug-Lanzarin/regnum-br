@@ -1,9 +1,13 @@
 import { t, LOCALE } from './i18n.js'
 import { LOCAL_TZ } from './timezone.js'
 
-// Tempo de respawn de cada chefe: 61 horas
+// Tempo de respawn de cada chefe: 61 horas e 5 segundos.
+// Com 61h exatas o site atrasou 1 minuto em ~12 ciclos (~1 mês) em relação ao jogo:
+// 60 s / 12 ciclos = 5 s a mais por ciclo, o que bate com a projeção do Regnum Warlords
+// (Evendim vira o minuto no 3º ciclo a partir de 18/12 16:59, os outros não viram em 4).
 export const RESPAWN_HOURS = 61
-export const RESPAWN_MS = RESPAWN_HOURS * 60 * 60 * 1000
+export const RESPAWN_EXTRA_S = 5
+export const RESPAWN_MS = (RESPAWN_HOURS * 3600 + RESPAWN_EXTRA_S) * 1000
 
 // Último spawn de cada chefe em UTC (informados em Brasília, UTC-03:00); o site mostra no fuso do navegador
 export const BOSSES = [
@@ -13,7 +17,7 @@ export const BOSSES = [
     realm: 'Syrtis',
     color: '#6fd67f',
     icon: './bosses/evendim.webp',
-    lastSpawn: '2026-11-20T20:58:00Z', // 20/11 17:58 em Brasília
+    lastSpawn: '2026-12-18T19:59:47Z', // 18/12 16:59:47 em Brasília (segundos estimados pela projeção do Warlords)
   },
   {
     id: 'thorkul',
@@ -21,7 +25,7 @@ export const BOSSES = [
     realm: 'Alsius',
     color: '#7cb8f0',
     icon: './bosses/thorkul.webp',
-    lastSpawn: '2026-11-20T07:00:00Z', // 20/11 04:00 em Brasília
+    lastSpawn: '2026-12-20T19:01:20Z', // 20/12 16:01:20 em Brasília
   },
   {
     id: 'daenrha',
@@ -29,14 +33,14 @@ export const BOSSES = [
     realm: 'Ignis',
     color: '#ff8a50',
     icon: './bosses/daen.webp',
-    lastSpawn: '2026-11-18T18:12:00Z', // 18/11 15:12 em Brasília
+    lastSpawn: '2026-12-19T06:13:20Z', // 19/12 03:13:20 em Brasília
   },
 ]
 
 /**
  * Calcula o ciclo atual de um chefe.
  * Se já se passaram vários ciclos desde o último registro,
- * projeta os spawns seguintes de 61 em 61 horas.
+ * projeta os spawns seguintes de 61h05s em 61h05s.
  */
 export function getCycle(lastSpawnMs, now) {
   const elapsed = now - lastSpawnMs

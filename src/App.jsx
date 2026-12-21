@@ -1330,7 +1330,7 @@ function HomeView({ rows, now, war, page }) {
 // Servidor usado no mapa de guerra
 const WAR_WORLD = 'ra'
 
-// Horários fixos do último respawn informado; os próximos são calculados de 61 em 61 horas
+// Horários fixos do último respawn informado; os próximos são calculados de 61h05s em 61h05s
 const SPAWNS = Object.fromEntries(BOSSES.map((b) => [b.id, Date.parse(b.lastSpawn)]))
 
 export default function App() {

@@ -66,14 +66,18 @@ export function wmStatus(wishes, realm, lastWm, now) {
 function balanceScore(wishes, realm, from, to) {
   let s = 0
   let high = 0
+  let adv = 0
   for (let t = from; t < to; t += 2 * H) {
     const b = computeBalance(wishes, t)
     const mine = b.find((x) => x.realm === realm).tier
     const enemy = b.filter((x) => x.realm !== realm).map((x) => x.tier)
-    s += mine - sum(enemy) / enemy.length
+    // o inimigo mais forte é o que mais pesa: balanço alto do inimigo é ruim para nós
+    const strongest = Math.max(...enemy)
+    s += mine - (0.7 * strongest + 0.3 * (sum(enemy) / enemy.length))
     if (mine >= 3) high += 2
+    if (mine >= strongest) adv += 2
   }
-  return { score: s, highHours: high }
+  return { score: s, highHours: high, advHours: adv }
 }
 
 /**

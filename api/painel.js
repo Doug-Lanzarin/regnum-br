@@ -347,48 +347,73 @@ const PAGE = `<!doctype html>
   const COL = { alsius: '#7cb8f0', ignis: '#ff8a50', syrtis: '#6fd67f' }
   const TIER = { 4: '#57ab5a', 3: '#a6d36b', 2: '#e6b450', 0: '#e5534b' }
   const chip = (r) => '<span class="chip"><i style="background:' + COL[r] + '"></i>' + RN[r] + '</span>'
-  const tchip = (r, t) => '<span class="chip" title="Balanço ' + t + '"><i style="background:' + COL[r] + '"></i>' + RN[r].slice(0, 1) + ' <span style="color:' + TIER[t] + '">' + t + '</span></span>'
+  const tchip = (r, t) => '<span class="chip" title="Balanço ' + t + '"><i style="background:' + COL[r] + '"></i>' + RN[r].slice(0, 1) + ' <span style="color:' + goodOf(r === 'syrtis' ? mineLevel(t) : enemyLevel(t)) + '">' + t + '</span></span>'
   const left = (ms) => { if (ms <= 0) return 'agora'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'min' : m + ' min' }
   const brtDay = (t) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
   const brtH = (t) => Number(new Date(t).toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }))
   let lastPlan = null
 
-  /** linha do tempo: faixas de balanço + janelas planejadas */
+  // verde = bom para Syrtis, vermelho = ruim para Syrtis
+  const GOOD = { 2: '#3fa45a', 1: '#9ccc65', 0: '#5d6270', '-1': '#e0913a', '-2': '#e5534b' }
+  const goodOf = (v) => GOOD[Math.max(-2, Math.min(2, v))]
+  const mineLevel = (t) => (t >= 4 ? 2 : t === 3 ? 1 : t === 2 ? 0 : -2) // balanço de Syrtis: alto = bom
+  const enemyLevel = (t) => (t >= 4 ? -2 : t === 3 ? -1 : t === 2 ? 0 : 2) // balanço do inimigo: alto = ruim
+  const advText = (d) => (d > 0 ? '+' + d : String(d))
+
+  /** linha do tempo: vantagem de Syrtis + balanço de cada reino, com as invasões planejadas */
   function timeline(s, W) {
     const st = s.plan.strip, b = s.plan.best, wm = s.wm
     const narrow = W < 520
-    const padL = narrow ? 76 : 116, rowH = 18, gap = 4, top = 58
-    const rows = [[narrow ? 'Sem plano' : 'Syrtis sem plano', st.base.syrtis, 'syrtis'], [narrow ? 'Com plano' : 'Syrtis com plano', st.plan.syrtis, 'syrtis'], ['Alsius', st.plan.alsius, 'alsius'], ['Ignis', st.plan.ignis, 'ignis']]
-    const H = top + rows.length * (rowH + gap) + 22
-    const t0 = st.from, t1 = st.from + st.n * st.step
+    const padL = narrow ? 82 : 128, top = 58
+    const adv = (src, i) => src.syrtis[i] - Math.max(src.alsius[i], src.ignis[i])
+    const n = st.n
+    const rows = [
+      { label: narrow ? 'Vantagem' : 'Vantagem de Syrtis', sub: 'com o plano', h: 26, vals: Array.from({ length: n }, (_, i) => adv(st.plan, i)), level: (v) => v, text: advText, tip: (v) => 'Syrtis ' + advText(v) + ' contra o inimigo mais forte' },
+      { label: narrow ? 'sem plano' : 'Vantagem sem plano', h: 14, vals: Array.from({ length: n }, (_, i) => adv(st.base, i)), level: (v) => v, text: advText, tip: (v) => 'sem desejos novos: ' + advText(v), faint: true },
+      { label: 'Syrtis', realm: 'syrtis', h: 18, vals: st.plan.syrtis, level: mineLevel, text: String, tip: (v) => 'Syrtis balanço ' + v },
+      { label: 'Alsius', realm: 'alsius', h: 18, vals: st.plan.alsius, level: enemyLevel, text: String, tip: (v) => 'Alsius balanço ' + v + (v >= 3 ? ' (forte: ruim para Syrtis)' : '') },
+      { label: 'Ignis', realm: 'ignis', h: 18, vals: st.plan.ignis, level: enemyLevel, text: String, tip: (v) => 'Ignis balanço ' + v + (v >= 3 ? ' (forte: ruim para Syrtis)' : '') },
+    ]
+    const gap = 5
+    let y = top
+    rows.forEach((r, k) => { r.y = y; y += r.h + gap + (k === 1 ? 10 : 0) })
+    const H = y + 16
+    const t0 = st.from, t1 = st.from + n * st.step
     const x = (t) => padL + (t - t0) / (t1 - t0) * (W - padL)
-    const cw = (W - padL) / st.n
+    const cw = (W - padL) / n
     let g = ''
-    rows.forEach((r, k) => {
-      const y = top + k * (rowH + gap)
-      g += '<text class="lbl" x="0" y="' + (y + 13) + '"><tspan fill="' + COL[r[2]] + '">●</tspan> ' + r[0] + '</text>'
-      r[1].forEach((t, i) => {
-        const cx = padL + i * cw
-        g += '<rect x="' + (cx + 0.5).toFixed(1) + '" y="' + y + '" width="' + Math.max(1, cw - 1).toFixed(1) + '" height="' + rowH + '" rx="3" fill="' + TIER[t] + '" fill-opacity="' + (k === 0 ? 0.45 : 0.85) + '"><title>' + r[0] + ' · ' + fmtD(t0 + i * st.step) + ': balanço ' + t + '</title></rect>'
-      })
-    })
-    // dias (rótulos com pelo menos 40 px entre eles)
+    // dias
     let lastX = -1e9
     for (let d = t0; d < t1; d += 36e5) {
       if (brtH(d) !== 0) continue
       const xx = x(d)
-      g += '<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 4) + '" y2="' + (H - 18) + '" stroke="#2a2d38"/>'
-      if (xx < W - 30 && xx - lastX >= 40) { g += '<text x="' + (xx + 3) + '" y="' + (H - 4) + '">' + brtDay(d + 36e5) + '</text>'; lastX = xx }
+      g += '<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 4) + '" y2="' + (H - 16) + '" stroke="#2a2d38"/>'
+      if (xx < W - 30 && xx - lastX >= 40) { g += '<text x="' + (xx + 3) + '" y="' + (H - 2) + '">' + brtDay(d + 36e5) + '</text>'; lastX = xx }
+    }
+    for (const r of rows) {
+      const ty = r.y + r.h / 2 + 4
+      g += '<text class="lbl" x="0" y="' + ty + '"' + (r.faint ? ' style="fill:#9a9aa3;font-weight:400"' : '') + '>' + (r.realm ? '<tspan fill="' + COL[r.realm] + '">● </tspan>' : '') + r.label + '</text>'
+      // trechos com o mesmo valor viram uma barra só, com o número dentro
+      let i = 0
+      while (i < n) {
+        let j = i
+        while (j + 1 < n && r.vals[j + 1] === r.vals[i]) j++
+        const xa = padL + i * cw, wd = (j - i + 1) * cw
+        const v = r.vals[i]
+        g += '<rect x="' + (xa + 1).toFixed(1) + '" y="' + r.y + '" width="' + Math.max(1, wd - 2).toFixed(1) + '" height="' + r.h + '" rx="4" fill="' + goodOf(r.level(v)) + '" fill-opacity="' + (r.faint ? 0.55 : 0.92) + '"><title>' + r.tip(v) + ' · ' + fmtD(t0 + i * st.step) + ' → ' + fmtD(t0 + (j + 1) * st.step) + '</title></rect>'
+        if (!r.faint && wd >= 18) g += '<text x="' + (xa + wd / 2).toFixed(1) + '" y="' + (r.y + r.h / 2 + 4) + '" text-anchor="middle" style="fill:#0e0f13;font-weight:800;font-size:' + (r.h > 20 ? 12 : 10.5) + 'px">' + r.text(v) + '</text>'
+        i = j + 1
+      }
     }
     const flag = (t, label, color, row) => {
       const xx = x(t)
-      return '<line x1="' + xx + '" x2="' + xx + '" y1="' + (row * 12 + 8) + '" y2="' + (H - 18) + '" stroke="' + color + '" stroke-width="2"' + (label === 'agora' ? '' : ' stroke-dasharray="4 3"') + '/>'
+      return '<line x1="' + xx + '" x2="' + xx + '" y1="' + (row * 12 + 8) + '" y2="' + (H - 16) + '" stroke="' + color + '" stroke-width="2"' + (label === 'agora' ? '' : ' stroke-dasharray="4 3"') + '/>'
         + '<text class="lbl" x="' + Math.min(xx + 4, W - 64) + '" y="' + (row * 12 + 12) + '" style="fill:' + color + '">' + label + '</text>'
     }
     g += flag(s.now, 'agora', '#e8e6e1', 0)
+    if (b && b.filler) g += flag(b.filler.start, '① normal', '#e8e6e1', 1)
     g += flag(wm.release, 'WM libera', '#e6b450', 2)
-    if (b && b.filler) g += '<rect x="' + x(b.filler.start) + '" y="' + (top - 6) + '" width="' + Math.max(4, x(b.filler.end) - x(b.filler.start)) + '" height="' + (H - top - 12) + '" fill="#e8e6e1" fill-opacity=".18" rx="3"/>' + flag(b.filler.start, '① normal', '#e8e6e1', 1)
-    if (b && b.wm) g += '<rect x="' + x(b.wm.start) + '" y="' + (top - 6) + '" width="' + Math.max(4, x(b.wm.end) - x(b.wm.start)) + '" height="' + (H - top - 12) + '" fill="#e6b450" fill-opacity=".22" rx="3"/>' + flag(b.wm.start, '② WM', '#e6b450', 3)
+    if (b && b.wm) g += flag(b.wm.start, '② WM', '#e6b450', 3)
     return '<div class="chart"><svg width="' + W + '" height="' + H + '">' + g + '</svg></div>'
   }
 
@@ -452,15 +477,16 @@ const PAGE = `<!doctype html>
       + '<div class="kpi"><div class="l">WM libera em</div><div class="v">' + left(wm.release - s.now) + '</div><div class="s">' + fmtD(wm.release) + ' · ' + stLabel + '</div></div>'
       + (next ? '<div class="kpi"><div class="l">Próxima invasão (' + (b.filler ? '① normal' : '② WM') + ')</div><div class="v">' + fmtD(next.start) + '</div><div class="s">' + chip(next.target) + ' · ' + hh(next.h) + '–' + hh((next.h + 3) % 24) + '</div></div>' : '')
       + (b && b.filler ? '<div class="kpi"><div class="l">Invasão do WM (②)</div><div class="v">' + fmtD(b.wm.start) + '</div><div class="s">' + chip(b.wm.target) + ' · ' + hh(b.wm.h) + '–' + hh((b.wm.h + 3) % 24) + '</div></div>' : '')
-      + '<div class="kpi"><div class="l">Balanço agora</div><div class="v" style="display:flex;gap:4px;flex-wrap:wrap;font-size:15px">' + ['syrtis', 'alsius', 'ignis'].map((r) => tchip(r, bal[r])).join('') + '</div><div class="s">Syrtis 3+ por ' + (b ? b.balance.highHours : s.plan.baseline.highHours) + ' h nos próx. 10 dias</div></div>'
+      + '<div class="kpi"><div class="l">Balanço agora</div><div class="v" style="display:flex;gap:4px;flex-wrap:wrap;font-size:15px">' + ['syrtis', 'alsius', 'ignis'].map((r) => tchip(r, bal[r])).join('') + '</div><div class="s">Syrtis igual ou acima do inimigo mais forte por ' + (b ? b.balance.advHours : s.plan.baseline.advHours) + ' h nos próx. 10 dias</div></div>'
       + '<div class="kpi"><div class="l">Ameaça à muralha</div><div class="v" style="color:' + lvlColor + '">' + esc(fw.threat.level) + '</div><div class="s">' + (fw.threat.lost.length ? fw.threat.lost.map((f) => esc(f.name.replace('Fort ', '')) + ' com ' + RN[f.owner]).join(', ') : 'fortes em casa') + '</div></div>'
       + '</div>'
     if (s.myWishes.length) {
       h += '<div class="wm-marks"><span class="muted" style="font-size:12px;align-self:center">Desejos de Syrtis — marque o WM:</span>'
         + s.myWishes.map((t) => { const on = Math.abs(t - wm.lastWm) < 60000; return '<button class="small"' + (on ? ' disabled style="border-color:#e6b450;color:#e6b450"' : '') + ' data-wm="' + t + '">' + fmtD(t) + (on ? ' · WM' : '') + '</button>' }).join('') + '</div>'
     }
-    h += '<h3>Linha do tempo <small>balanço a cada 6 h · ① desejo normal · ② desejo WM</small></h3>'
-      + '<div class="leg">' + [4, 3, 2, 0].map((t) => '<span><i style="background:' + TIER[t] + '"></i>balanço ' + t + '</span>').join('') + '</div>'
+    h += '<h3>Linha do tempo <small>① desejo normal · ② desejo WM · números = balanço</small></h3>'
+      + '<div class="leg"><span><i style="background:' + GOOD[2] + '"></i>bom para Syrtis</span><span><i style="background:' + GOOD[1] + '"></i>um pouco bom</span><span><i style="background:' + GOOD[0] + '"></i>neutro</span><span><i style="background:' + GOOD[-1] + '"></i>um pouco ruim</span><span><i style="background:' + GOOD[-2] + '"></i>ruim para Syrtis</span></div>'
+      + '<p class="muted" style="font-size:12px;margin:0 0 6px">Vantagem = balanço de Syrtis menos o do inimigo mais forte. Inimigo com balanço alto aparece em vermelho.</p>'
       + timeline(s, W)
     if (s.plan.fillerOptions && s.plan.fillerOptions.length) h += '<div class="leg" style="margin-top:6px">Outras opções para ①: ' + s.plan.fillerOptions.map((o) => '<span class="chip">' + fmtD(o.filler.start) + ' · ' + RN[o.filler.target] + '</span>').join('') + '</div>'
     h += '<h3>Relógio do servidor <small>atividade de cada reino por hora (7 dias, Brasília)</small></h3>' + dayChart(s, W)

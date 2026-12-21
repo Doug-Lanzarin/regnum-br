@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/3dViewer",
+      "destination": "/3dViewer/index.html"
+    },
+    {
+      "source": "/3dViewer/",
+      "destination": "/3dViewer/index.html"
+    },
+    {
       "source": "/audr",
       "destination": "/index.html"
     },

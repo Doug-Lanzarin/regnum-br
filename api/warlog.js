@@ -79,6 +79,12 @@ export async function readWarlog() {
   return raw ? JSON.parse(raw) : null
 }
 
+/** Histórico compacto das trocas de fortes (usado pelo painel do admin) */
+export async function readHistory() {
+  const raw = await cached('warlog:hist', 60_000, async () => (persistent ? await redis(['GET', HIST_KEY]) : memoryHist))
+  return raw ? JSON.parse(raw) : { since: null, f: [] }
+}
+
 // leitura com cache de 10 s por instância (o monitor só envia a cada 30 s):
 // GETs em looping, mesmo trocando a URL para escapar da CDN, não viram leituras no banco
 const readRaw = () => cached('warlog:raw', 10_000, async () => (persistent ? await redis(['GET', KEY]) : memory))

@@ -8,6 +8,9 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { kv, store } from './audr.js'
 import { clientIp, ipKey, foreignOrigin, notBrowser, readJson, burst, forget } from './_guard.js'
+import { readWarlog, readHistory } from './warlog.js'
+import { buildStrategy } from '../src/strategy.js'
+import { mergeWishes, SEED_WISHES } from '../src/balance.js'
 
 const ADMIN_USER = 'doug'
 // sal:hash (scrypt N=16384 r=8 p=1, 64 bytes). Pode ser trocado pela variável ADMIN_PASS_HASH na Vercel.
@@ -48,6 +51,25 @@ async function loggedIn(req) {
 }
 
 const parse = (raw) => (raw ? JSON.parse(raw) : null)
+
+// Plano de ação do reino do dono (o status oficial não diz qual desejo foi feito:
+// o último desejo WM é marcado aqui no painel)
+const MY_REALM = 'syrtis'
+const WM_KEY = `pnl:wm:${MY_REALM}`
+const WM_TTL_S = 120 * 24 * 3600
+
+async function strategy() {
+  const [warlog, hist, wmRaw] = await Promise.all([readWarlog(), readHistory(), kv.get(WM_KEY)])
+  const lastWm = Number(wmRaw) || undefined
+  const plan = buildStrategy({ warlog, hist, realm: MY_REALM, lastWm })
+  const cut = Date.now() - 14 * 24 * 3600 * 1000
+  plan.myWishes = mergeWishes(warlog?.wishes ?? [], SEED_WISHES)
+    .filter((w) => w.realm === MY_REALM && w.at >= cut)
+    .map((w) => w.at)
+  plan.wmManual = Boolean(lastWm)
+  plan.generatedAt = warlog?.status?.generatedAt ?? null
+  return plan
+}
 
 async function state() {
   return {
@@ -118,6 +140,14 @@ export default async function handler(req, res) {
       }
       case 'state':
         return json(200, await state())
+      case 'strategy':
+        return json(200, await strategy())
+      case 'wm': {
+        const at = Number(body.at)
+        if (!Number.isFinite(at) || at < Date.UTC(2025, 0, 1) || at > Date.now() + 60_000) return json(400, { error: 'Data inválida.' })
+        await kv.set(WM_KEY, String(Math.round(at)), WM_TTL_S)
+        return json(200, await strategy())
+      }
       case 'clear':
         await store.clear()
         forget('audr:mark')
@@ -189,6 +219,17 @@ const PAGE = `<!doctype html>
   .mark { display:grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
   .top { display:flex; justify-content:space-between; align-items:center; gap: 12px; }
   [hidden] { display: none !important; }
+  .plan h3 { font-size: 14px; margin: 18px 0 8px; color: var(--text); }
+  .plan h3:first-child { margin-top: 0; }
+  .plan p { margin: 6px 0; }
+  .steps { display: grid; gap: 8px; }
+  .step { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #12141a; }
+  .step b.k { color: var(--gold); }
+  .big { font-size: 17px; font-weight: 700; }
+  .r-alsius { color: #7cb8f0; } .r-ignis { color: #ff8a50; } .r-syrtis { color: #6fd67f; }
+  .t4 { color: var(--green); font-weight: 700; } .t3 { color: #a6d36b; font-weight: 700; } .t2 { color: var(--gold); font-weight: 700; } .t0 { color: var(--red); font-weight: 700; }
+  ul.why { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
 </style>
 </head>
 <body>
@@ -205,10 +246,15 @@ const PAGE = `<!doctype html>
 
   <section id="app" hidden>
     <div class="top">
-      <div><h1>Painel do Audr</h1><div class="muted" id="db"></div></div>
+      <div><h1>Painel</h1><div class="muted" id="db"></div></div>
       <div class="row"><button id="refresh">Atualizar</button><button id="logout">Sair</button></div>
     </div>
     <div class="err" id="aerr"></div>
+
+    <div class="card plan">
+      <h2>Plano de ação — Syrtis</h2>
+      <div id="plan"><span class="muted">Carregando…</span></div>
+    </div>
 
     <div class="card">
       <h2>Marcação atual</h2>
@@ -255,6 +301,83 @@ const PAGE = `<!doctype html>
     if (!res.ok) throw new Error(data.error || 'Erro ' + res.status)
     return data
   }
+
+  const fmtD = (t) => {
+    if (!t) return '—'
+    const s = new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/[.,]/g, '')
+    return s.charAt(0).toUpperCase() + s.slice(1)
+  }
+  const hh = (h) => String(h).padStart(2, '0') + 'h'
+  const RN = { alsius: 'Alsius', ignis: 'Ignis', syrtis: 'Syrtis' }
+  const rn = (r) => '<b class="r-' + esc(r) + '">' + esc(RN[r] || r) + '</b>'
+  const tier = (t) => '<span class="t' + t + '">' + t + '</span>'
+  const winTxt = (w) => fmtD(w.start) + ' até ' + new Date(w.end).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+
+  function renderPlan(s) {
+    const wm = s.wm, b = s.plan.best
+    const stateTxt = {
+      'need-filler': 'Falta 1 desejo intermediário. Faça um desejo normal ANTES de ' + fmtD(wm.release) + ' para poder pedir WM logo depois desse horário.',
+      'need-filler-late': 'Já passou de 7 dias sem desejo intermediário: o próximo desejo precisa ser normal; só o seguinte pode ser WM.',
+      'waiting': 'Intermediário feito ✔. O WM libera em ' + fmtD(wm.release) + ' — invadir antes disso não traz o WM.',
+      'ready': 'WM liberado ✔: o próximo desejo já pode ser moedas WM.',
+    }[wm.state]
+    let h = '<h3>1. Desejo de moedas WM</h3>'
+      + '<div class="grid2"><div class="step"><span class="muted">Último WM</span><div class="big">' + fmtD(wm.lastWm) + '</div>'
+      + '<span class="muted">' + (s.wmManual ? 'marcado no painel' : 'informado por você (padrão)') + '</span></div>'
+      + '<div class="step"><span class="muted">Libera por tempo (7 dias)</span><div class="big">' + fmtD(wm.release) + '</div>'
+      + '<span class="muted">Desejos de Syrtis depois do WM: ' + wm.wishesAfter.length + '</span></div></div>'
+      + '<p>' + stateTxt + '</p>'
+    if (s.myWishes.length) {
+      h += '<p class="muted">O status oficial não diz qual desejo foi feito. Quando Syrtis pedir WM, marque aqui:</p><div class="row">'
+        + s.myWishes.map((t) => '<button class="small" data-wm="' + t + '"' + (Math.abs(t - wm.lastWm) < 60000 ? ' disabled' : '') + '>' + fmtD(t) + (Math.abs(t - wm.lastWm) < 60000 ? ' ✔ WM' : ' foi WM') + '</button>').join('') + '</div>'
+    }
+
+    h += '<h3>2. Plano das próximas invasões</h3>'
+    if (b) {
+      h += '<div class="steps">'
+      if (b.filler) {
+        h += '<div class="step"><b class="k">Passo 1 — invasão para o desejo intermediário (desejo normal)</b>'
+          + '<div class="big">' + winTxt(b.filler) + '</div>'
+          + 'Alvo: ' + rn(b.filler.target) + ' · balanço Syrtis ' + tier(b.filler.myTier) + ' x ' + RN[b.filler.target] + ' ' + tier(b.filler.targetTier)
+          + '<ul class="why"><li>Dia escolhido pelo menor custo no balanço de Syrtis: cada desejo conta por 10 dias e baixa o balanço (3+ desejos = balanço 0).</li>'
+          + '<li>Precisa terminar antes de ' + fmtD(wm.release) + '. Fazer 2 desejos antes disso não adianta para o WM.</li>'
+          + '<li>' + (b.filler.fit > 0 ? 'Nesse horário Syrtis costuma ter mais gente on e ' + RN[b.filler.target] + ' menos.' : 'Horário em que ' + RN[b.filler.target] + ' costuma estar menos ativo.') + '</li></ul></div>'
+      }
+      h += '<div class="step"><b class="k">' + (b.filler ? 'Passo 2' : 'Próximo passo') + ' — invasão para o desejo de moedas WM</b>'
+        + '<div class="big">' + winTxt(b.wm) + '</div>'
+        + 'Alvo: ' + rn(b.wm.target) + ' · balanço Syrtis ' + tier(b.wm.myTier) + ' x ' + RN[b.wm.target] + ' ' + tier(b.wm.targetTier)
+        + '<ul class="why"><li>Primeira boa janela depois da liberação (' + fmtD(wm.release) + '): mantém o ciclo de 7 dias do WM.</li></ul></div>'
+      h += '</div>'
+      if (s.plan.fillerOptions && s.plan.fillerOptions.length) {
+        h += '<p class="muted">Outras opções para o passo 1: ' + s.plan.fillerOptions.map((o) => winTxt(o.filler) + ' (' + RN[o.filler.target] + ')').join(' · ') + '</p>'
+      }
+      h += '<p class="muted">Próximos ~10 dias com Syrtis em balanço 3 ou 4: sem desejos ' + s.plan.baseline.highHours + ' h · com este plano ' + b.balance.highHours + ' h.</p>'
+    } else {
+      h += '<p class="muted">Sem dados suficientes para montar o plano agora.</p>'
+    }
+    h += '<div class="scroll"><table><tr><th>Virada (21:00)</th><th>Syrtis</th><th>Alsius</th><th>Ignis</th><th>Syrtis com o plano</th><th>Alsius</th><th>Ignis</th></tr>'
+      + s.plan.timeline.map((r, i) => '<tr><td>' + (i ? fmtD(r.at) : 'Agora') + '</td><td>' + tier(r.base.syrtis) + '</td><td>' + tier(r.base.alsius) + '</td><td>' + tier(r.base.ignis) + '</td>'
+        + (r.plan ? '<td>' + tier(r.plan.syrtis) + '</td><td>' + tier(r.plan.alsius) + '</td><td>' + tier(r.plan.ignis) + '</td>' : '<td colspan="3">—</td>') + '</tr>').join('')
+      + '</table></div><p class="muted">Balanço: 4 = mais forte (muralha inimiga vulnera em 4/1 min e fica 45 min aberta), 3 = 45 min aberta, 0/2 = regra base.</p>'
+
+    const fw = s.fortWar
+    h += '<h3>3. Guerra de fortes</h3>'
+      + '<p>Melhores horários para Syrtis: <b>' + fw.hours.map((x) => hh(x.h) + '–' + hh((x.h + 3) % 24)).join('</b>, <b>') + '</b></p>'
+      + '<p class="muted">' + (fw.byHistory ? 'Baseado no saldo de fortes tomados − perdidos por Syrtis em cada horário (' + Math.round(fw.histDays) + ' dias de histórico).' : 'Baseado na atividade dos últimos 7 dias: horários em que Syrtis está mais ativo em relação aos inimigos. Com mais dias de histórico (3+), passa a usar o saldo real de fortes tomados.') + '</p>'
+      + '<div class="steps">' + fw.targets.map((t, i) => '<div class="step"><b class="k">' + (i + 1) + '. ' + esc(t.name) + '</b> — hoje com ' + rn(t.owner) + (t.home !== 'syrtis' ? ' · área de ' + RN[t.home] : '') + '<ul class="why">' + t.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></div>').join('') + '</div>'
+    h += '<h3>4. Muralhas</h3><div class="grid2">' + fw.walls.map((w) =>
+      '<div class="step"><b>Muralha de ' + rn(w.realm) + '</b><br>Castelo: ' + esc(w.castle ? w.castle.name : '?') + ' com ' + rn(w.castle ? w.castle.owner : '?')
+      + '<br>Fortes: ' + w.forts.map((f) => esc(f.name.replace('Fort ', '')) + ' (' + RN[f.owner] + ')').join(', ')
+      + '<ul class="why"><li>Para vulnerar: Syrtis com o castelo + fortes de ' + RN[w.realm] + ' fora das mãos dele (com qualquer reino).</li>'
+      + '<li>Com o balanço atual de Syrtis (' + fw.myTier + '): 1 forte → ~' + w.minutes.one + ' min; 2 fortes → ~' + w.minutes.two + ' min; aberta por ' + w.minutes.open + ' min.</li>'
+      + '<li>Hoje ' + w.fortsOut + ' de 2 fortes já estão fora de ' + RN[w.realm] + (w.haveCastle ? ' e o castelo é nosso: a contagem já roda!' : '; falta o castelo.') + '</li></ul></div>').join('') + '</div>'
+    const th = fw.threat
+    h += '<p>Ameaça à muralha de Syrtis: <b>' + esc(th.level) + '</b>' + (th.lost.length ? ' — fortes perdidos: ' + th.lost.map((f) => esc(f.name) + ' (' + RN[f.owner] + ')').join(', ') : '') + (th.castleOwner !== 'syrtis' ? ' — castelo com ' + rn(th.castleOwner) + '!' : '') + '</p>'
+    if (s.insights.length) h += '<h3>5. Leitura rápida</h3><ul class="why">' + s.insights.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+    h += '<p class="muted">Dados do monitor: ' + fmtD(s.generatedAt ? Date.parse(s.generatedAt) : 0) + '. Horários em Brasília. As janelas são estimativas pela atividade e pelo balanço; confirme com a call do reino.</p>'
+    $('plan').innerHTML = h
+  }
+  async function loadPlan() { try { renderPlan(await call('strategy')) } catch (e) { if (e.message) $('plan').innerHTML = '<span class="err">' + esc(e.message) + '</span>' } }
 
   function show(app) { $('login').hidden = app; $('app').hidden = !app }
 
@@ -312,12 +435,19 @@ const PAGE = `<!doctype html>
       const s = await call('login', { user: $('u').value, pass: $('p').value })
       $('p').value = ''
       render(s)
+      loadPlan()
     } catch (e) { $('lerr').textContent = e.message }
   })
-  $('refresh').onclick = () => run('state')
+  $('refresh').onclick = () => { run('state'); loadPlan() }
   $('logout').onclick = async () => { try { await call('logout') } catch {} ; show(false) }
   $('bbtn').onclick = () => { const ip = $('bip').value.trim(); if (ip && confirm('Bloquear ' + ip + ' para sempre?')) { run('ban', { ip }); $('bip').value = '' } }
-  document.addEventListener('click', (ev) => {
+  document.addEventListener('click', async (ev) => {
+    const w = ev.target.closest('button[data-wm]')
+    if (w) {
+      if (!confirm('Marcar o desejo de ' + fmtD(Number(w.dataset.wm)) + ' como o último WM?')) return
+      try { renderPlan(await call('wm', { at: Number(w.dataset.wm) })) } catch (e) { if (e.message) $('aerr').textContent = e.message }
+      return
+    }
     const b = ev.target.closest('button[data-act]')
     if (!b) return
     const act = b.dataset.act, ip = b.dataset.ip
@@ -325,7 +455,8 @@ const PAGE = `<!doctype html>
     if (confirm(msg)) run(act, ip ? { ip } : undefined)
   })
 
-  call('state').then(render).catch(() => show(false))
+  call('state').then((s) => { render(s); loadPlan() }).catch(() => show(false))
+  setInterval(() => { if (!$('app').hidden) loadPlan() }, 60000)
   setInterval(() => { if (!$('app').hidden) call('state').then(render).catch(() => {}) }, 15000)
 })()
 </script>

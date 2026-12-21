@@ -11,3 +11,9 @@ e tingimento pela cor do reino (recolor em HSV preservando o sombreamento).
 3. Incluir a key em `READY` no `public/3dViewer/index.html`.
 
 Os modelos são da NGD Studios (Champions of Regnum): confirme a permissão antes de publicar mais itens.
+
+## Modelos com partes separadas (formato atual)
+Os GLBs gerados pelo extrator trazem uma submalha por parte, com o nó nomeado
+`parte|shader|tex` — não precisam de receita. Copie `model_<key>.glb` para
+`public/3dViewer/assets/glb/<key>.glb` e acrescente `{"key","parts"}` em
+`public/3dViewer/assets/models.json`; o viewer lê essa lista (navegação ‹ › e setas).

@@ -312,7 +312,7 @@ function useHashTab() {
   return [route.tab, goTo, route, goToSection]
 }
 
-const RES_TYPES = ['Cortante', 'Perfurante', 'Esmagador', 'Fogo', 'Gelo', 'Eletricidade']
+const RES_TYPES = ['Cortante', 'Penetrante', 'Pancada', 'Fogo', 'Gelo', 'Eletricidade']
 const RES_ICONS = ['cortante', 'perfurante', 'esmagamento', 'fogo', 'gelo', 'eletrico']
 
 /** 300000 → "3 dias 11:20:00" */

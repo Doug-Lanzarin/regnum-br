@@ -25,7 +25,7 @@ const JEWELS = [
     itemLevel: 113,
     level: 55,
     lore: 'Este anel envolve quem o usa com a coragem do Rei Momo.',
-    stats: [{ text: 'Dano esmagador +30' }, { text: 'Vida +150' }],
+    stats: [{ text: 'Dano de pancada +30' }, { text: 'Vida +150' }],
   },
   {
     id: 'anel-tenacidade',
@@ -36,7 +36,7 @@ const JEWELS = [
     itemLevel: 88,
     level: 55,
     lore: 'Este anel envolve quem o usa com a tenacidade do Rei Momo.',
-    stats: [{ text: 'Mana +125' }, { text: 'Velocidade de conjuração +6%' }],
+    stats: [{ text: 'Mana +125' }, { text: 'Velocidade de evocação +6%' }],
   },
 ]
 

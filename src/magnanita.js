@@ -67,7 +67,7 @@ export const MAGNANITA_ARMORS = [
     label: 'Cavaleiro',
     color: GUERREIRO,
     setTitle: 'Bônus com as 6 peças do conjunto Magnanita',
-    set: ['+10% Bônus de armadura', '+10 Constituição'],
+    set: ['+10% Bônus de armadura', '+10 Resistência'],
     items: [
       cavaleiro('cavaleiro-elmo', 'Elmo Ancestral de Cavaleiro de Magnanita (Artesão)', 'Elmos', '6 Kg', 3, T_3D, 30000),
       cavaleiro('cavaleiro-peitoral', 'Peitoral Ancestral de Cavaleiro de Magnanita (Artesão)', 'Peitorais', '23 Kg', 6, T_6D, 90000),
@@ -127,7 +127,7 @@ export const MAGNANITA_ARMORS = [
     label: 'Conjurador',
     color: MAGO,
     setTitle: 'Bônus com as 4 peças do conjunto Magnanita',
-    set: ['+10% Velocidade de conjuração', '+15 Inteligência'],
+    set: ['+10% Velocidade de evocação', '+15 Inteligência'],
     items: [
       conjurador('conjurador-tunica', 'Túnica Ancestral de Conjurador de Magnanita (Artesão)', 'Túnicas', '9 Kg', 8, T_9D, 120000, { upgrades: 7 }),
       conjurador('conjurador-chapeu', 'Chapéu Ancestral de Conjurador de Magnanita (Artesão)', 'Chapéus', '2 Kg', 6, T_6D, 90000, { upgrades: 6 }),
@@ -143,7 +143,7 @@ export const MAGNANITA_ARMORS = [
     label: 'Bruxo',
     color: MAGO,
     setTitle: 'Bônus com as 4 peças do conjunto Magnanita',
-    set: ['+15% Velocidade de conjuração', '+10 Inteligência'],
+    set: ['+15% Velocidade de evocação', '+10 Inteligência'],
     items: [
       bruxo('bruxo-tunica', 'Túnica Ancestral de Bruxo de Magnanita (Artesão)', 'Túnicas', '9 Kg', 8, T_9D, 120000, { upgrades: 7 }),
       bruxo('bruxo-chapeu', 'Chapéu Ancestral de Bruxo de Magnanita (Artesão)', 'Chapéus', '2 Kg', 6, T_6D, 90000, { upgrades: 6 }),
@@ -189,13 +189,13 @@ MAGNANITA_ARMORS.push({
       m('colmilho', 'Presa de dentes de …', 11),
       m('terra-podzol', 'Terra podzol', 5),
     ]),
-    comp('enc-alatar', 'Encantamento Galvânico de Alatar', 'Proteção contra eletricidade +1', 'Proteção contra dano esmagador -1', [
+    comp('enc-alatar', 'Encantamento Galvânico de Alatar', 'Proteção contra eletricidade +1', 'Proteção contra dano de pancada -1', [
       m('casulo-seda-imperial', 'Casulo de seda imperial', 5),
       { ...ENC, qty: 1 },
       m('cristal-ambar', 'Cristal de âmbar polido', 11),
       m('pelo-tigre', 'Tufo de pelo de tigre b…', 5),
     ]),
-    comp('enc-sultar', 'Encantamento Desértico de Sultar', 'Proteção contra fogo +1', 'Proteção contra dano perfurante -1', [
+    comp('enc-sultar', 'Encantamento Desértico de Sultar', 'Proteção contra fogo +1', 'Proteção contra dano penetrante -1', [
       m('flor-lantana', 'Flor de lantana', 5),
       { ...ENC, qty: 1 },
       m('cristal-pedra-solar', 'Cristal de pedra solar', 11),

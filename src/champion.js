@@ -10,7 +10,7 @@ const MAGO = '#8fb8ff'
 
 const SET_DES = ['+10 Destreza', '+10% Velocidade de movimento (só em Battlezones)']
 const SET_INT = ['+10 Inteligência', '+10% Velocidade de movimento (só em Battlezones)']
-const SET_CON = ['+10 Constituição', '+10% Velocidade de movimento (só em Battlezones)']
+const SET_CON = ['+10 Resistência', '+10% Velocidade de movimento (só em Battlezones)']
 const SET_FOR = ['+10 Força', '+10% Velocidade de movimento (só em Battlezones)']
 
 /** Peça de armadura de aço fino (+9) ou tecido fino (+7) */
@@ -68,42 +68,42 @@ const CLASSES = [
 const ARMORS = {
   cavaleiro: [
     armor('cavaleiro-elmo', 'Elmo de Campeão Cavaleiro de Aço Fino (Artesão)', 'Elmos', '8 Kg', ['Mana +150'], {}, 40000),
-    armor('cavaleiro-peitoral', 'Peitoral de Campeão Cavaleiro de Aço Fino (Artesão)', 'Peitorais', '30 Kg', ['Constituição +5'], {}, 50000),
-    armor('cavaleiro-ombreiras', 'Ombreiras de Campeão Cavaleiro de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Constituição +5'], {}, 20000),
+    armor('cavaleiro-peitoral', 'Peitoral de Campeão Cavaleiro de Aço Fino (Artesão)', 'Peitorais', '30 Kg', ['Resistência +5'], {}, 50000),
+    armor('cavaleiro-ombreiras', 'Ombreiras de Campeão Cavaleiro de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Resistência +5'], {}, 20000),
     armor('cavaleiro-manoplas', 'Manoplas de Campeão Cavaleiro de Aço Fino (Artesão)', 'Manoplas', '8 Kg', ['Chance de crítico +15%'], {}, 15000),
     armor('cavaleiro-perneiras', 'Perneiras de Campeão Cavaleiro de Aço Fino (Artesão)', 'Perneiras', '23 Kg', ['Velocidade de movimento +5%'], {}, 25000),
-    armor('cavaleiro-escudo', 'Escudo de Campeão Cavaleiro de Aço Fino (Artesão)', 'Escudos', '20 Kg', ['Bloqueio +15', 'Constituição +5'], { upgrades: 0 }, 30000),
+    armor('cavaleiro-escudo', 'Escudo de Campeão Cavaleiro de Aço Fino (Artesão)', 'Escudos', '20 Kg', ['Bloqueio +15', 'Resistência +5'], { upgrades: 0 }, 30000),
   ],
   barbaro: [
     armor('barbaro-elmo', 'Elmo de Campeão Bárbaro de Aço Fino (Artesão)', 'Elmos', '8 Kg', ['Mana +150'], {}, 50000),
-    armor('barbaro-peitoral', 'Peitoral de Campeão Bárbaro de Aço Fino (Artesão)', 'Peitorais', '30 Kg', ['Constituição +5'], {}, 60000),
+    armor('barbaro-peitoral', 'Peitoral de Campeão Bárbaro de Aço Fino (Artesão)', 'Peitorais', '30 Kg', ['Resistência +5'], {}, 60000),
     armor('barbaro-ombreiras', 'Ombreiras de Campeão Bárbaro de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Força +5'], {}, 25000),
     armor('barbaro-manoplas', 'Manoplas de Campeão Bárbaro de Aço Fino (Artesão)', 'Manoplas', '8 Kg', ['Chance de crítico +15%'], {}, 15000),
     armor('barbaro-perneiras', 'Perneiras de Campeão Bárbaro de Aço Fino (Artesão)', 'Perneiras', '23 Kg', ['Velocidade de ataque +10%'], {}, 30000),
   ],
   cacador: [
     armor('cacador-elmo', 'Elmo de Campeão Caçador de Aço Fino (Artesão)', 'Elmos', '8 Kg', ['Mana +150'], {}, 50000),
-    armor('cacador-peitoral', 'Peitoral de Campeão Caçador de Aço Fino (Artesão)', 'Peitorais', '29 Kg', ['Constituição +5'], {}, 60000),
-    armor('cacador-ombreiras', 'Ombreiras de Campeão Caçador de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Constituição +5'], {}, 25000),
+    armor('cacador-peitoral', 'Peitoral de Campeão Caçador de Aço Fino (Artesão)', 'Peitorais', '29 Kg', ['Resistência +5'], {}, 60000),
+    armor('cacador-ombreiras', 'Ombreiras de Campeão Caçador de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Resistência +5'], {}, 25000),
     armor('cacador-manoplas', 'Manoplas de Campeão Caçador de Aço Fino (Artesão)', 'Manoplas', '8 Kg', ['Velocidade de ataque +7%'], {}, 15000),
-    armor('cacador-perneiras', 'Perneiras de Campeão Caçador de Aço Fino (Artesão)', 'Perneiras', '7 Kg', ['Velocidade de conjuração +5%'], {}, 30000),
+    armor('cacador-perneiras', 'Perneiras de Campeão Caçador de Aço Fino (Artesão)', 'Perneiras', '7 Kg', ['Velocidade de evocação +5%'], {}, 30000),
   ],
   atirador: [
     armor('tirador-elmo', 'Elmo de Campeão Atirador de Aço Fino (Artesão)', 'Elmos', '8 Kg', ['Mana +200'], {}, 50000),
-    armor('tirador-peitoral', 'Peitoral de Campeão Atirador de Aço Fino (Artesão)', 'Peitorais', '29 Kg', ['Constituição +5'], {}, 60000),
-    armor('tirador-ombreiras', 'Ombreiras de Campeão Atirador de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Constituição +5'], {}, 25000),
+    armor('tirador-peitoral', 'Peitoral de Campeão Atirador de Aço Fino (Artesão)', 'Peitorais', '29 Kg', ['Resistência +5'], {}, 60000),
+    armor('tirador-ombreiras', 'Ombreiras de Campeão Atirador de Aço Fino (Artesão)', 'Ombreiras', '8 Kg', ['Resistência +5'], {}, 25000),
     armor('tirador-manoplas', 'Manoplas de Campeão Atirador de Aço Fino (Artesão)', 'Manoplas', '8 Kg', ['Chance de crítico +15%'], {}, 15000),
     armor('tirador-perneiras', 'Perneiras de Campeão Atirador de Aço Fino (Artesão)', 'Perneiras', '7 Kg', ['Destreza +10'], {}, 30000),
   ],
   conjurador: [
-    cloth('conjurador-tunica', 'Túnica de Campeão Conjurador de Tecido Fino (Artesão)', 'Túnicas', '10 Kg', ['Constituição +7'], 5, 70000),
-    cloth('conjurador-luvas', 'Luvas de Campeão Conjurador de Tecido Fino (Artesão)', 'Luvas', '3 Kg', ['Velocidade de conjuração +10%'], 5, 20000),
+    cloth('conjurador-tunica', 'Túnica de Campeão Conjurador de Tecido Fino (Artesão)', 'Túnicas', '10 Kg', ['Resistência +7'], 5, 70000),
+    cloth('conjurador-luvas', 'Luvas de Campeão Conjurador de Tecido Fino (Artesão)', 'Luvas', '3 Kg', ['Velocidade de evocação +10%'], 5, 20000),
     cloth('conjurador-chapeu', 'Chapéu de Campeão Conjurador de Tecido Fino (Artesão)', 'Chapéus', '3 Kg', null, 5, 60000),
     cloth('conjurador-bracelete', 'Bracelete de Campeão Conjurador de Tecido Fino (Artesão)', 'Braceletes', '500 g', ['Mana +150'], 0, 30000),
   ],
   bruxo: [
-    cloth('bruxo-tunica', 'Túnica de Campeão Bruxo de Tecido Fino (Artesão)', 'Túnicas', '10 Kg', ['Constituição +10'], 5, 70000),
-    cloth('bruxo-luvas', 'Luvas de Campeão Bruxo de Tecido Fino (Artesão)', 'Luvas', '3 Kg', ['Velocidade de conjuração +7%'], 5, 20000),
+    cloth('bruxo-tunica', 'Túnica de Campeão Bruxo de Tecido Fino (Artesão)', 'Túnicas', '10 Kg', ['Resistência +10'], 5, 70000),
+    cloth('bruxo-luvas', 'Luvas de Campeão Bruxo de Tecido Fino (Artesão)', 'Luvas', '3 Kg', ['Velocidade de evocação +7%'], 5, 20000),
     armor('bruxo-chapeu', 'Chapéu de Campeão Bruxo de Aço Fino (Artesão)', 'Chapéus', '3 Kg', null, { upgrades: 5 }, 60000),
     cloth('bruxo-bracelete', 'Bracelete de Campeão Bruxo de Tecido Fino (Artesão)', 'Braceletes', '500 g', ['Mana +150'], 0, 30000),
   ],

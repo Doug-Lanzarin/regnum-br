@@ -39,8 +39,8 @@ export const MERCENARIO_ARMORS = [
     set: SET,
     items: [
       guer('guer-elmo', 'Elmo', 'Elmos', '7 Kg', 63, RES_GUER, 'Bônus de armadura +3%', 2),
-      guer('guer-ombreiras', 'Ombreiras', 'Ombreiras', '7 Kg', 63, RES_GUER, 'Resistir dano perfurante +3%', 2),
-      guer('guer-peitoral', 'Peitoral', 'Peitorais', '26 Kg', 70, [N, N, B, R, N, N], 'Constituição +5', 2),
+      guer('guer-ombreiras', 'Ombreiras', 'Ombreiras', '7 Kg', 63, RES_GUER, 'Resistir dano penetrante +3%', 2),
+      guer('guer-peitoral', 'Peitoral', 'Peitorais', '26 Kg', 70, [N, N, B, R, N, N], 'Resistência +5', 2),
       guer('guer-manoplas', 'Manoplas', 'Manoplas', '7 Kg', 67, RES_GUER, 'Força +3', 2),
       guer('guer-perneiras', 'Perneiras', 'Perneiras', '20 Kg', 63, RES_GUER, 'Bônus de cura +2%', 2),
     ],
@@ -54,7 +54,7 @@ export const MERCENARIO_ARMORS = [
     items: [
       arq('arq-elmo', 'Elmo', 'Elmos', '7 Kg', 63, RES_ARQ, 'Bônus de armadura +3%', 2),
       arq('arq-ombreiras', 'Ombreiras', 'Ombreiras', '7 Kg', 63, RES_ARQ, 'Resistir dano cortante +3%', 2),
-      arq('arq-peitoral', 'Peitoral', 'Peitorais', '26 Kg', 70, RES_ARQ, 'Constituição +5', 2),
+      arq('arq-peitoral', 'Peitoral', 'Peitorais', '26 Kg', 70, RES_ARQ, 'Resistência +5', 2),
       arq('arq-manoplas', 'Manoplas', 'Manoplas', '7 Kg', 67, RES_ARQ, 'Destreza +3', 2),
       arq('arq-perneiras', 'Perneiras', 'Perneiras', '20 Kg', 63, RES_ARQ, 'Bônus de cura +2%', 2),
     ],
@@ -66,7 +66,7 @@ export const MERCENARIO_ARMORS = [
     setTitle: 'Bônus com as 4 peças do conjunto Mercenário',
     set: SET,
     items: [
-      mago('mago-bracelete', 'Bracelete', 'Braceletes', '500 g', 63, RES_MAGO, 'Velocidade de conjuração +5%', 0),
+      mago('mago-bracelete', 'Bracelete', 'Braceletes', '500 g', 63, RES_MAGO, 'Velocidade de evocação +5%', 0),
       mago('mago-chapeu', 'Chapéu', 'Chapéus', '3 Kg', 63, RES_MAGO, 'Bônus de armadura +3%', 3),
       mago('mago-luvas', 'Luvas', 'Luvas', '250 g', 67, RES_MAGO, 'Concentração +3', 3),
       mago('mago-tunica', 'Túnica', 'Túnicas', '6 Kg', 70, RES_MAGO, 'Inteligência +5', 4),

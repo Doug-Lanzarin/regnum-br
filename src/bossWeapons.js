@@ -36,7 +36,7 @@ const KRONTARON_MATS = (ingot) => [['Encantamento', 3], ['Corrente de Krontaron'
 const ADES_MATS = [['Encantamento', 2], ['Pelo de Ades', 10], ['Trapos de Ades', 40], ['Tábua de madeira endure…', 10], ['Olho de Ades', 25], ['Espírito de Ades', 1]]
 const AYSOR_MATS = (ingot) => [['Encantamento', 3], ['Chifre de Aysor', 15], ['Barba de Aysor', 50], ['Lingote de aço fino', ingot], ['Dente de Aysor', 30], ['Alma de Aysor', 1]]
 
-const ARQ = ['Destreza +5', 'Resistir dano perfurante +5%', 'Chance de crítico +20%']
+const ARQ = ['Destreza +5', 'Resistir dano penetrante +5%', 'Chance de crítico +20%']
 
 export const BOSS_WEAPONS = [
   {
@@ -55,7 +55,7 @@ export const BOSS_WEAPONS = [
       wpn('satarco-espada', 'Satarco', 'Espada de Satarco de Aço Fino (Superior)', {
         bonus: 24, dmg: ['cortante', '195-215'], category: 'Espadas', speed: 'Média',
         durability: '194/194', weight: '9 Kg', level: 58, cls: 'Guerreiro', req: 55,
-        stats: ['Constituição +7', 'Resistir dano cortante +7%', 'Chance de crítico +24%'], mats: SATARCO_MATS(15), cost: 80000,
+        stats: ['Resistência +7', 'Resistir dano cortante +7%', 'Chance de crítico +24%'], mats: SATARCO_MATS(15), cost: 80000,
       }),
       wpn('satarco-espada-2m', 'Satarco', 'Espada de Duas Mãos de Satarco de Aço Fino (Superior)', {
         bonus: 24, dmg: ['cortante', '320-390'], category: 'Espadas', speed: 'Lenta',
@@ -72,22 +72,22 @@ export const BOSS_WEAPONS = [
       wpn('graj-martelo', 'Graj', 'Martelo de Graj de Aço Fino (Superior)', {
         bonus: 24, dmg: ['esmagamento', '127-217'], category: 'Martelos', speed: 'Média',
         durability: '174/174', weight: '6 Kg', level: 48, cls: 'Guerreiro', req: 45,
-        stats: ['Constituição +5', 'Resistir dano esmagador +5%', 'Chance de crítico +24%'], mats: GRAJ_MATS(10), cost: 50000,
+        stats: ['Resistência +5', 'Resistir dano de pancada +5%', 'Chance de crítico +24%'], mats: GRAJ_MATS(10), cost: 50000,
       }),
       wpn('graj-martelo-2m', 'Graj', 'Martelo de Graj de Duas Mãos de Aço Fino (Superior)', {
         bonus: 24, dmg: ['esmagamento', '285-305'], category: 'Martelos', speed: 'Lenta',
         durability: '174/174', weight: '9 Kg', level: 48, cls: 'Bárbaro', req: 45,
-        stats: ['Constituição +5', 'Resistir dano esmagador +5%', 'Chance de crítico +24%'], mats: GRAJ_MATS(15), cost: 50000,
+        stats: ['Resistência +5', 'Resistir dano de pancada +5%', 'Chance de crítico +24%'], mats: GRAJ_MATS(15), cost: 50000,
       }),
       wpn('krontaron-maca', 'Krontaron', 'Maça de Krontaron de Aço Fino (Superior)', {
         bonus: 24, dmg: ['esmagamento', '190-220'], category: 'Maças', speed: 'Média',
         durability: '194/194', weight: '6 Kg', level: 58, cls: 'Guerreiro', req: 55,
-        stats: ['Força +7', 'Resistir dano esmagador +7%', 'Chance de crítico +24%'], mats: KRONTARON_MATS(15), cost: 80000,
+        stats: ['Força +7', 'Resistir dano de pancada +7%', 'Chance de crítico +24%'], mats: KRONTARON_MATS(15), cost: 80000,
       }),
       wpn('krontaron-maca-2m', 'Krontaron', 'Maça de Krontaron de Duas Mãos de Aço Fino (Superior)', {
         bonus: 24, dmg: ['esmagamento', '343-370'], category: 'Maças', speed: 'Lenta',
         durability: '194/194', weight: '10 Kg', level: 58, cls: 'Bárbaro', req: 55,
-        stats: ['Força +7', 'Resistir dano esmagador +7%', 'Chance de crítico +24%'], mats: KRONTARON_MATS(20), cost: 80000,
+        stats: ['Força +7', 'Resistir dano de pancada +7%', 'Chance de crítico +24%'], mats: KRONTARON_MATS(20), cost: 80000,
       }),
     ],
   },
@@ -104,12 +104,12 @@ export const BOSS_WEAPONS = [
       wpn('aysor-garrote', 'Aysor', 'Garrote de Aysor de Madeira Endurecida Fina (Superior)', {
         bonus: 24, dmg: ['esmagamento', '255-275'], category: 'Garrotes', speed: 'Lenta',
         durability: '194/194', weight: '7 Kg', level: 58, cls: 'Guerreiro', req: 55,
-        stats: ['Força +7', 'Resistir dano esmagador +7%', 'Chance de crítico +24%'], mats: AYSOR_MATS(15), cost: 80000,
+        stats: ['Força +7', 'Resistir dano de pancada +7%', 'Chance de crítico +24%'], mats: AYSOR_MATS(15), cost: 80000,
       }),
       wpn('aysor-garrote-2m', 'Aysor', 'Garrote de Aysor de Duas Mãos de Madeira Endurecida Fina (Superior)', {
         bonus: 24, dmg: ['esmagamento', '330-375'], category: 'Garrotes', speed: 'Lenta',
         durability: '194/194', weight: '10 Kg', level: 58, cls: 'Bárbaro', req: 55,
-        stats: ['Força +7', 'Resistir dano esmagador +7%', 'Chance de crítico +24%'], mats: AYSOR_MATS(20), cost: 80000,
+        stats: ['Força +7', 'Resistir dano de pancada +7%', 'Chance de crítico +24%'], mats: AYSOR_MATS(20), cost: 80000,
       }),
     ],
   },

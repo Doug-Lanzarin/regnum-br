@@ -94,12 +94,47 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   const act = Object.fromEntries(BALANCE_REALMS.map((r) => [r, toBrt(stats.byHourUtc7d?.activity?.[r])]))
   const inv = toBrt(stats.byHourUtc7d?.invasions?.[realm])
   const maxAct = Math.max(1, ...Object.values(act).flat().map((v) => v))
+  const forts0 = status.forts ?? []
+  const homeOf = new Map(forts0.map((f) => [f.id, f.home]))
+  const rows0 = hist?.f ?? []
+  const histDays0 = hist?.since ? (now - hist.since * 1000) / D : 0
+
+  // ameaça: em que horário cada inimigo costuma invadir / tomar fortes de casa de Syrtis
+  const threat = {}
+  for (const e of enemies) {
+    const arr = toBrt(stats.byHourUtc7d?.invasions?.[e]).map((v) => v * 3)
+    const gems = toBrt(stats.byHourUtc7d?.gemsStolen?.[e])
+    gems.forEach((v, h) => (arr[h] += v))
+    for (const r of rows0) if (r[2] === IDX[e] && r[3] === IDX[realm] && homeOf.get(r[1]) === realm) arr[brtHour(r[0] * 1000)] += 1
+    threat[e] = arr
+  }
+  const maxThreat = Math.max(1, ...enemies.flatMap((e) => threat[e]))
+  const threatN = Object.fromEntries(enemies.map((e) => [e, threat[e].map((v) => v / maxThreat)]))
+
+  // dia da semana (só com 7+ dias de histórico): quanto Syrtis conquista em relação aos inimigos
+  const weekday = Array(7).fill(1)
+  if (histDays0 >= 7) {
+    const mine = Array(7).fill(0)
+    const them = Array(7).fill(0)
+    for (const r of rows0) {
+      const wd = new Date(r[0] * 1000 + BRT).getUTCDay()
+      if (r[2] === IDX[realm]) mine[wd]++
+      else them[wd]++
+    }
+    const ratio = mine.map((m, i) => (m + 1) / (them[i] / 2 + 1))
+    const avg = sum(ratio) / 7
+    ratio.forEach((v, i) => (weekday[i] = Math.max(0.8, Math.min(1.2, v / avg))))
+  }
+
+  // oportunidade por hora para cada alvo: Syrtis ativo, alvo pouco ativo,
+  // e o terceiro reino sem costume de atacar Syrtis nesse horário (risco de contra-ataque)
   const hourFit = (target, h) => {
     const other = enemies.find((e) => e !== target)
     const mine = win(act[realm], h) / maxAct
     const them = (win(act[target], h) + 0.5 * win(act[other], h)) / maxAct
     const past = win(inv, h) > 0 ? 0.15 : 0
-    return mine - them + past
+    const counter = win(threatN[other], h) * 0.35
+    return mine - them + past - counter
   }
 
   // ----- janelas de invasão (dia x hora x alvo), com o balanço previsto -----
@@ -113,7 +148,8 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
         const tierOf = (r) => b.find((x) => x.realm === r).tier
         for (const target of enemies) {
           const fit = hourFit(target, h)
-          const score = fit + tierOf(realm) * 0.12 - tierOf(target) * 0.12
+          const wd = weekday[new Date(start + BRT).getUTCDay()]
+          const score = (fit + tierOf(realm) * 0.12 - tierOf(target) * 0.12) * (fit > 0 ? wd : 1 / wd)
           list.push({ start, end: start + WINDOW_H * H, target, score, fit, myTier: tierOf(realm), targetTier: tierOf(target), h })
         }
       }
@@ -174,6 +210,25 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   flips[0] = now
   const tiers = (ws, t) => Object.fromEntries(computeBalance(ws, t).map((b) => [b.realm, b.tier]))
   plan.timeline = flips.map((t) => ({ at: t, base: tiers(wishes, t), plan: plan.best ? tiers(plan.best.wishes, t) : null }))
+  // faixa de balanço a cada 6 h (para o gráfico da linha do tempo)
+  const stripFrom = now - D
+  const stripStep = 6 * H
+  const stripN = Math.ceil((Math.max(horizon, (plan.best?.wm?.end ?? now) + 2 * D) - stripFrom) / stripStep)
+  const strip = { from: stripFrom, step: stripStep, n: stripN, base: {}, plan: {} }
+  for (const r of BALANCE_REALMS) {
+    strip.base[r] = []
+    strip.plan[r] = []
+  }
+  for (let i = 0; i < stripN; i++) {
+    const t = stripFrom + i * stripStep + stripStep / 2
+    const b0 = tiers(wishes, t)
+    const b1 = plan.best ? tiers(plan.best.wishes, t) : b0
+    for (const r of BALANCE_REALMS) {
+      strip.base[r].push(b0[r])
+      strip.plan[r].push(b1[r])
+    }
+  }
+  plan.strip = strip
   delete plan.best?.wishes
 
   // ----- guerra de fortes -----
@@ -272,7 +327,7 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
   // ameaça à nossa muralha
   const myCastle = forts.find((f) => f.home === realm && f.type === 'castle')
   const myLost = forts.filter((f) => f.home === realm && f.type === 'fort' && f.owner !== realm)
-  const threat = {
+  const wallThreat = {
     castleOwner: myCastle?.owner ?? realm,
     lost: myLost.map((f) => ({ name: f.name, owner: f.owner })),
     level: myCastle && myCastle.owner !== realm ? (myLost.length ? 'alta' : 'média') : myLost.length ? 'baixa' : 'nenhuma',
@@ -295,13 +350,21 @@ export function buildStrategy({ warlog, hist, realm = 'syrtis', lastWm, now = Da
     if (g && g.ownGemsAtHome < 2) insights.push(`${NAME[e]} está sem ${2 - g.ownGemsAtHome} gema(s) própria(s) em casa — reino enfraquecido para invasão.`)
   }
 
+  const hours = {
+    act: Object.fromEntries(BALANCE_REALMS.map((r) => [r, act[r].map((v) => v / maxAct)])),
+    threat: threatN,
+    opp: Object.fromEntries(enemies.map((e) => [e, Array.from({ length: 24 }, (_, h) => hourFit(e, h))])),
+    weekday: histDays0 >= 7 ? weekday : null,
+  }
+
   return {
     realm,
     now,
+    hours,
     wm,
     plan,
     balanceNow: computeBalance(wishes, now),
-    fortWar: { hours: fortHours, byHistory: enoughHist, histDays, targets: targets.slice(0, 5), walls, threat, myTier },
+    fortWar: { hours: fortHours, byHistory: enoughHist, histDays, targets: targets.slice(0, 5), walls, threat: wallThreat, myTier },
     insights,
   }
 }

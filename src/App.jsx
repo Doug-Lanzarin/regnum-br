@@ -12,6 +12,7 @@ import WarMap, { useWarStatus } from './WarMap.jsx'
 import MaterialsMap from './MaterialsMap.jsx'
 import CraftCalculator from './CraftCalculator.jsx'
 import LocalWarLog from './components/LocalWarLog.jsx'
+import WarCharts from './components/WarCharts.jsx'
 import { useLocalMonitor } from './hooks/useLocalMonitor.js'
 import { EmberBackground, JUST_SPAWNED_MS, RollingText } from './anim.jsx'
 import Audr from './Audr.jsx'
@@ -1292,8 +1293,25 @@ function LogsLink({ monitor, now }) {
   )
 }
 
-/** Tela própria dos logs da guerra */
+const LOGS_TAB_KEY = 'regnum-br:logs-tab'
+
+/** Tela própria dos logs da guerra: eventos (como sempre) e estatísticas com gráficos */
 function LogsPage({ monitor, now }) {
+  const [tab, setTab] = useState(() => {
+    try {
+      return localStorage.getItem(LOGS_TAB_KEY) === 'stats' ? 'stats' : 'events'
+    } catch {
+      return 'events'
+    }
+  })
+  const choose = (id) => {
+    setTab(id)
+    try {
+      localStorage.setItem(LOGS_TAB_KEY, id)
+    } catch {
+      /* sem armazenamento */
+    }
+  }
   return (
     <section className="item-page">
       <a className="nav-back" href="#inicio">
@@ -1303,7 +1321,19 @@ function LogsPage({ monitor, now }) {
         {t('Início')}
       </a>
       {monitor ? (
-        <LocalWarLog now={now} monitor={monitor} />
+        <>
+          <div className="logs-tabs" role="tablist" aria-label={t('Logs da guerra')}>
+            {[
+              ['events', t('Eventos')],
+              ['stats', t('Estatísticas')],
+            ].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => choose(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'stats' ? <WarCharts now={now} monitor={monitor} /> : <LocalWarLog now={now} monitor={monitor} />}
+        </>
       ) : (
         <>
           <h1 className="item-page-title">{t('Logs da guerra')}</h1>

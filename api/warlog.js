@@ -6,6 +6,7 @@
 
 import { timingSafeEqual } from 'node:crypto'
 import { mergeWishes, wishesFromEvents, WINDOW_MS } from '../src/balance.js'
+import { mergeHistory, HIST_DAYS } from '../src/warHistory.js'
 import { cached, forget, burst, clientIp, ipKey, apiHeaders } from './_guard.js'
 
 const KEY = 'warlog:ra'
@@ -13,6 +14,10 @@ const ATTEMPT_KEY = 'warlog:last-attempt' // diagnóstico: última tentativa REC
 const TTL_S = 7 * 24 * 3600
 const MAX_EVENTS = 150
 const MAX_BYTES = 900_000
+// Histórico compacto das trocas de fortes (o log do monitor só cobre algumas horas):
+// cada troca vira [segundos, fortId, novo dono, dono anterior, invasão] — base dos gráficos
+const HIST_KEY = 'warlog:hist'
+let memoryHist = null
 
 function findEnv(suffix, fallback) {
   if (process.env[fallback]) return process.env[fallback]
@@ -89,7 +94,13 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET' || !req.method) {
-      const diag = new URL(req.url ?? '/', 'http://x').searchParams.has('diag')
+      const params = new URL(req.url ?? '/', 'http://x').searchParams
+      if (params.has('hist')) {
+        const raw = await cached('warlog:hist', 60_000, async () => (persistent ? await redis(['GET', HIST_KEY]) : memoryHist))
+        // muda pouco e é maior: 2 min de cache na CDN
+        return send(200, raw ? JSON.parse(raw) : { since: null, f: [] }, 'public, s-maxage=120, stale-while-revalidate=300')
+      }
+      const diag = params.has('diag')
       if (diag) {
         const attempt = await cached('warlog:attempt', 10_000, async () => (persistent ? await redis(['GET', ATTEMPT_KEY]) : memoryAttempt))
         return send(200, {
@@ -148,6 +159,19 @@ export default async function handler(req, res) {
       if (persistent) await redis(['SET', KEY, value, 'EX', String(TTL_S)])
       else memory = value
       forget('warlog:raw')
+      // histórico dos gráficos: falha aqui não pode derrubar o envio principal
+      try {
+        const oldHist = persistent ? await redis(['GET', HIST_KEY]) : memoryHist
+        const merged = mergeHistory(oldHist ? JSON.parse(oldHist) : null, status.eventsLog)
+        if (merged) {
+          const histValue = JSON.stringify(merged)
+          if (persistent) await redis(['SET', HIST_KEY, histValue, 'EX', String((HIST_DAYS + 5) * 86400)])
+          else memoryHist = histValue
+          forget('warlog:hist')
+        }
+      } catch (err) {
+        console.error('warlog hist:', err)
+      }
       return send(200, { ok: true })
     }
 

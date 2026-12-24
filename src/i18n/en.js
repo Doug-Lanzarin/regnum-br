@@ -819,5 +819,7 @@ export default {
   "Escudo de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Shield (High)",
   "1 nível de melhoria": "1 upgrade level",
   "Flechas": "Arrows",
-  "Flechas de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Arrows (High)"
+  "Flechas de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Arrows (High)",
+  "Ritual shard de Aço Tratado (Alta)": "Treated Steel Ritual shard (High)",
+  "Garra da morte de Evendim de Aço Tratado (Master)": "Treated Steel Evendim Death Claw (Master)"
 }

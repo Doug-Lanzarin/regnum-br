@@ -224,38 +224,44 @@ const EVENDIM = pieces('evendim', 'Evendim', [N, B, N, MR, R, E], {
   Cavaleiro: SHIELD,
 })
 
-// Flechas de Thorkul (só Thorkul tem flechas na lista de receitas)
-const FLECHAS_THORKUL = {
-  id: 'thorkul-arqueiro-flechas',
-  name: 'Flechas de Thorkul de Aço Tratado (Alta)',
-  icon: icon('thorkul-flechas'),
-  damage: { parts: [['perfurante', '45-60'], ['gelo', '6-9']] },
-  category: 'Flechas',
-  weight: '2 Grms',
-  itemLevel: 61,
-  requires: 'Arqueiro Nível 55',
-  stats: [{ text: 'Chance de crítico +25%' }, { text: 'Velocidade de ataque +5%' }],
-  rarity: 'Épico',
-  section: 'Flechas',
-  craft: {
-    chance: 80,
-    time: H + 3 * MIN + 20,
-    level: 9,
-    collapsible: true,
-    materials: [
-      { ...BOSS_MATS.thorkul.essencia, qty: 1 },
-      { name: 'Hardened wood plank', icon: CRAFT_ICON('hardened-wood-plank'), qty: 4 },
-      { ...BOSS_MATS.thorkul.a, qty: 20 },
-      { ...ENCH, qty: 6 },
-      { ...BOSS_MATS.thorkul.b, qty: 2 },
-      { ...BARRA, qty: 6 },
-      { ...BOSS_MATS.thorkul.c, qty: 45 },
-      { ...BOSS_MATS.thorkul.d, qty: 4 },
-    ],
-    costs: [{ coin: COIN, value: 17000 }],
-  },
+// Flechas de cada chefe (mesma receita; muda o nome, o dano elemental e os materiais do chefe)
+function arrows(set, name, damage) {
+  const bm = BOSS_MATS[set]
+  return {
+    id: `${set}-arqueiro-flechas`,
+    name,
+    icon: icon(`${set}-flechas`),
+    damage: { parts: damage },
+    category: 'Flechas',
+    weight: '2 Grms',
+    itemLevel: 61,
+    requires: 'Arqueiro Nível 55',
+    stats: [{ text: 'Chance de crítico +25%' }, { text: 'Velocidade de ataque +5%' }],
+    rarity: 'Épico',
+    section: 'Flechas',
+    craft: {
+      chance: 80,
+      time: H + 3 * MIN + 20,
+      level: 9,
+      collapsible: true,
+      materials: [
+        { ...bm.essencia, qty: 1 },
+        { name: 'Hardened wood plank', icon: CRAFT_ICON('hardened-wood-plank'), qty: 4 },
+        { ...bm.a, qty: 20 },
+        { ...ENCH, qty: 6 },
+        { ...bm.b, qty: 2 },
+        { ...BARRA, qty: 6 },
+        { ...bm.c, qty: 45 },
+        { ...bm.d, qty: 4 },
+      ],
+      costs: [{ coin: COIN, value: 17000 }],
+    },
+  }
 }
-THORKUL.arqueiro.push(FLECHAS_THORKUL)
+THORKUL.arqueiro.push(arrows('thorkul', 'Flechas de Thorkul de Aço Tratado (Alta)', [['perfurante', '45-60'], ['gelo', '6-9']]))
+DAENRHA.arqueiro.push(arrows('daen-rha', 'Ritual shard de Aço Tratado (Alta)', [['cortante', '45-60'], ['fogo', '6-9']]))
+// no jogo esta aparece como "(Master)", não "(Alta)"
+EVENDIM.arqueiro.push(arrows('evendim', 'Garra da morte de Evendim de Aço Tratado (Master)', [['perfurante', '45-60'], ['eletrico', '6-9']]))
 
 const CLASSES = [
   ['guerreiro', 'Guerreiro', '#ff8a5c'],

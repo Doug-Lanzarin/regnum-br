@@ -137,11 +137,15 @@ const setPiece = (set, setName, resist) => (cls, slot, weight, itemLevel, bonus,
   }
 }
 
-/** Todas as peças do conjunto, separadas por classe (section) */
+/** Peças do conjunto separadas por classe; o escudo fica no Guerreiro, na seção Cavaleiro */
 function pieces(set, setName, resist, list) {
   const p = setPiece(set, setName, resist)
-  const SECTION = { Guerreiro: 'Guerreiro', Arqueiro: 'Arqueiro', Feiticeiro: 'Feiticeiro', Cavaleiro: 'Escudo' }
-  return Object.entries(list).flatMap(([cls, rows]) => rows.map((args) => ({ ...p(cls, ...args), section: SECTION[cls] })))
+  const make = (cls, section) => (list[cls] ?? []).map((args) => ({ ...p(cls, ...args), section }))
+  return {
+    guerreiro: [...make('Guerreiro', 'Guerreiro'), ...make('Cavaleiro', 'Cavaleiro')],
+    arqueiro: make('Arqueiro', 'Arqueiro'),
+    mago: make('Feiticeiro', 'Mago'),
+  }
 }
 
 const SHIELD = [['escudo', '8 Kg', 63, ['Chance de bloqueio +15']]]
@@ -220,5 +224,45 @@ const EVENDIM = pieces('evendim', 'Evendim', [N, B, N, MR, R, E], {
   Cavaleiro: SHIELD,
 })
 
-/** Armaduras épicas por chefe (mesmas chaves de epicWeapons/epicJewels) */
-export const EPIC_ARMORS = { daenrha: DAENRHA, evendim: EVENDIM, thorkul: THORKUL }
+// Flechas de Thorkul (só Thorkul tem flechas na lista de receitas)
+const FLECHAS_THORKUL = {
+  id: 'thorkul-arqueiro-flechas',
+  name: 'Flechas de Thorkul de Aço Tratado (Alta)',
+  icon: icon('thorkul-flechas'),
+  damage: { parts: [['perfurante', '45-60'], ['gelo', '6-9']] },
+  category: 'Flechas',
+  weight: '2 Grms',
+  itemLevel: 61,
+  requires: 'Arqueiro Nível 55',
+  stats: [{ text: 'Chance de crítico +25%' }, { text: 'Velocidade de ataque +5%' }],
+  rarity: 'Épico',
+  section: 'Flechas',
+  craft: {
+    chance: 80,
+    time: H + 3 * MIN + 20,
+    level: 9,
+    collapsible: true,
+    materials: [
+      { ...BOSS_MATS.thorkul.essencia, qty: 1 },
+      { name: 'Hardened wood plank', icon: CRAFT_ICON('hardened-wood-plank'), qty: 4 },
+      { ...BOSS_MATS.thorkul.a, qty: 20 },
+      { ...ENCH, qty: 6 },
+      { ...BOSS_MATS.thorkul.b, qty: 2 },
+      { ...BARRA, qty: 6 },
+      { ...BOSS_MATS.thorkul.c, qty: 45 },
+      { ...BOSS_MATS.thorkul.d, qty: 4 },
+    ],
+    costs: [{ coin: COIN, value: 17000 }],
+  },
+}
+THORKUL.arqueiro.push(FLECHAS_THORKUL)
+
+const CLASSES = [
+  ['guerreiro', 'Guerreiro', '#ff8a5c'],
+  ['arqueiro', 'Arqueiro', '#7bd389'],
+  ['mago', 'Mago', '#8fb8ff'],
+]
+const byClass = (sets) => CLASSES.map(([id, label, color]) => ({ id, label, color, items: sets[id] }))
+
+/** Armaduras épicas por chefe (mesmas chaves de epicWeapons/epicJewels), cada uma com submenu por classe */
+export const EPIC_ARMORS = { daenrha: byClass(DAENRHA), evendim: byClass(EVENDIM), thorkul: byClass(THORKUL) }

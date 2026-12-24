@@ -172,7 +172,8 @@ const TABS = [
 const epicGroups = (data) =>
   ['daenrha', 'evendim', 'thorkul'].map((id) => {
     const b = BOSSES.find((x) => x.id === id)
-    return { id, label: b.name, color: b.color, items: data[id] ?? null }
+    const d = data[id] ?? null
+    return Array.isArray(d) && d[0]?.items ? { id, label: b.name, color: b.color, subgroups: d } : { id, label: b.name, color: b.color, items: d }
   })
 const EPIC_WEAPON_GROUPS = epicGroups(EPIC_WEAPONS)
 const EPIC_JEWEL_GROUPS = epicGroups(EPIC_JEWELS)
@@ -266,7 +267,7 @@ const INFO_SECTIONS = [
 
 /** Lê o endereço: #inicio, #epicos, #info ou #info/<seção> */
 const parseHash = () => {
-  const [rawId, sub, sub2, sub3] = window.location.hash.replace('#', '').split('/')
+  const [rawId, sub, sub2, sub3, sub4] = window.location.hash.replace('#', '').split('/')
   const id = rawId === 'info' ? 'crafting' : rawId // links antigos da aba Informações
   const tab = TABS.some((t) => t.id === id) && (id !== 'audr' || audrWindow().open) ? id : 'inicio'
   const info = INFO_SECTIONS.find((x) => x.id === sub) ?? INFO_SECTIONS[0]
@@ -285,6 +286,7 @@ const parseHash = () => {
     itemSection: itemObj?.id ?? null,
     itemTopic: itemTopic?.id ?? null,
     itemGroup: itemGroup?.id ?? null,
+    itemSub: itemGroup?.subgroups ? (itemGroup.subgroups.find((x) => x.id === sub4) ?? itemGroup.subgroups[0]).id : null,
     craftPage: tab === 'crafting' && sub === 'calculadora' ? 'calculadora' : null,
     homePage: tab === 'inicio' && (sub === 'logs' || sub === 'bz') ? sub : null,
   }
@@ -378,7 +380,7 @@ function GearCard({ item }) {
         )}
         {item.damage && (
           <div className="jewel-damage">
-            <dt>{t('Dano (+{n}):', { n: item.damage.bonus })}</dt>
+            <dt>{item.damage.bonus != null ? t('Dano (+{n}):', { n: item.damage.bonus }) : t('Dano:')}</dt>
             <dd className="gear-dmg">
               {(item.damage.parts ?? [[item.damage.icon, item.damage.value]]).map(([type, value]) => (
                 <span key={type + value}>
@@ -689,7 +691,7 @@ function groupBySection(items) {
 }
 
 /** Abas internas de uma seção de Items (ex.: Jóias → Warmaster → Alsius/Ignis/Syrtis) */
-function ItemTopics({ section, topic, group }) {
+function ItemTopics({ section, topic, group, sub }) {
   const navRef = useRef(null)
   const tp = section.topics.find((x) => x.id === topic) ?? section.topics[0]
   // no celular as abas podem passar da largura: rola até a aba ativa
@@ -698,9 +700,11 @@ function ItemTopics({ section, topic, group }) {
     const active = nav?.querySelector('.topicnav-item.active')
     if (nav && active) nav.scrollTo({ left: active.offsetLeft - nav.clientWidth / 2 + active.offsetWidth / 2 })
   }, [tp.id])
-  const g = tp.items
+  const pg = tp.items
     ? { id: tp.id, items: tp.items, color: tp.color ?? '#c08bff' }
-    : (tp.groups?.find((x) => x.id === group) ?? tp.groups?.find((x) => x.items) ?? tp.groups?.[0])
+    : (tp.groups?.find((x) => x.id === group) ?? tp.groups?.find((x) => x.items || x.subgroups) ?? tp.groups?.[0])
+  // terceiro nível (ex.: Armaduras → Épicos → Thorkul → Guerreiro/Arqueiro/Mago)
+  const g = pg?.subgroups ? (pg.subgroups.find((x) => x.id === sub) ?? pg.subgroups[0]) : pg
   const href = (...parts) => '#' + ['items', section.id, ...parts].join('/')
   return (
     <>
@@ -723,6 +727,23 @@ function ItemTopics({ section, topic, group }) {
             <a
               key={x.id}
               href={href(tp.id, x.id)}
+              className={`groupnav-item ${x.id === pg.id ? 'active' : ''}`}
+              style={{ '--group-color': x.color }}
+              aria-current={x.id === pg.id ? 'page' : undefined}
+            >
+              <span className="groupnav-dot" />
+              {t(x.label)}
+            </a>
+          ))}
+        </nav>
+      )}
+
+      {pg?.subgroups && (
+        <nav className="groupnav groupnav-sub" aria-label={t('{x} por classe', { x: t(pg.label) })}>
+          {pg.subgroups.map((x) => (
+            <a
+              key={x.id}
+              href={href(tp.id, pg.id, x.id)}
               className={`groupnav-item ${x.id === g.id ? 'active' : ''}`}
               style={{ '--group-color': x.color }}
               aria-current={x.id === g.id ? 'page' : undefined}
@@ -772,7 +793,7 @@ function ItemTopics({ section, topic, group }) {
 }
 
 /** Aba Items: lista de seções; ao tocar, abre a seção com um "voltar" */
-function ItemsView({ section, topic, group }) {
+function ItemsView({ section, topic, group, sub }) {
   const current = ITEM_SECTIONS.find((x) => x.id === section)
 
   if (!current) {
@@ -807,7 +828,7 @@ function ItemsView({ section, topic, group }) {
       <h1 className="item-page-title">{t(current.label)}</h1>
 
       {current.topics ? (
-        <ItemTopics section={current} topic={topic} group={group} />
+        <ItemTopics section={current} topic={topic} group={group} sub={sub} />
       ) : (
         <div className="info-empty">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1429,7 +1450,7 @@ export default function App() {
 
         {tab === 'audr' && audrOpen && <Audr />}
 
-        {tab === 'items' && <ItemsView section={route.itemSection} topic={route.itemTopic} group={route.itemGroup} />}
+        {tab === 'items' && <ItemsView section={route.itemSection} topic={route.itemTopic} group={route.itemGroup} sub={route.itemSub} />}
       </main>
 
       {(tab === 'inicio' || tab === 'epicos') && (

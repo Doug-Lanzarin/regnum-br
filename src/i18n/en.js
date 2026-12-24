@@ -817,5 +817,7 @@ export default {
   "Luvas de Thorkul de Tecido Tratado (Alta)": "Treated Cloth Thorkul Gloves (High)",
   "Túnica de Thorkul de Tecido Tratado (Alta)": "Treated Cloth Thorkul Tunic (High)",
   "Escudo de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Shield (High)",
-  "1 nível de melhoria": "1 upgrade level"
+  "1 nível de melhoria": "1 upgrade level",
+  "Flechas": "Arrows",
+  "Flechas de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Arrows (High)"
 }

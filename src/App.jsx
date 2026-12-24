@@ -21,6 +21,7 @@ import { WARMASTER_REALMS } from './joias.js'
 import { CHAMPION_ARMORS, CHAMPION_WEAPONS } from './champion.js'
 import { MAGNANITA_ARMORS } from './magnanita.js'
 import { MERCENARIO_ARMORS } from './mercenario.js'
+import { EPIC_ARMORS } from './conjuntos55.js'
 import { EPIC_WEAPONS } from './epicWeapons.js'
 import { EPIC_JEWELS } from './epicJewels.js'
 import { HALLOWEEN_JEWELS } from './halloweenJewels.js'
@@ -175,6 +176,7 @@ const epicGroups = (data) =>
   })
 const EPIC_WEAPON_GROUPS = epicGroups(EPIC_WEAPONS)
 const EPIC_JEWEL_GROUPS = epicGroups(EPIC_JEWELS)
+const EPIC_ARMOR_GROUPS = epicGroups(EPIC_ARMORS)
 
 /** Seções da aba Items (navegação em lista) */
 const ITEM_SECTIONS = [
@@ -205,6 +207,7 @@ const ITEM_SECTIONS = [
       { id: 'champion', label: 'Champion', groups: CHAMPION_ARMORS },
       { id: 'magnanita', label: 'Magnanita', groups: MAGNANITA_ARMORS },
       { id: 'mercenario', label: 'Mercenário', groups: MERCENARIO_ARMORS },
+      { id: 'epicos', label: 'Épicos', groups: EPIC_ARMOR_GROUPS },
     ],
     icon: <path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z" />,
   },
@@ -395,7 +398,7 @@ function GearCard({ item }) {
         {Array.isArray(item.resist) && (
           <div className="gear-res" aria-label={t('Resistências')}>
             {item.resist.map((r, i) => (
-              <span key={i} className={`gear-res-item res-${r.toLowerCase()}`} title={`${t(RES_TYPES[i])}: ${t(r)}`}>
+              <span key={i} className={`gear-res-item res-${r.toLowerCase().replace(/\s+/g, '-')}`} title={`${t(RES_TYPES[i])}: ${t(r)}`}>
                 <img src={`./joias/dano/${RES_ICONS[i]}.png`} alt={t(RES_TYPES[i])} width="12" height="15" />
                 {t(r)}
               </span>
@@ -451,7 +454,9 @@ function GearCard({ item }) {
           ? t('{n} encaixes vazios', { n: item.sockets })
           : item.socket
           ? t('1 encaixe vazio')
-          : item.upgrades
+          : item.upgrades === 1
+            ? t('1 nível de melhoria')
+            : item.upgrades
             ? t('{n} níveis de melhoria', { n: item.upgrades })
             : t('Sem níveis de melhoria')}
       </p>}

@@ -1220,6 +1220,14 @@ button {
   color: var(--ink-2);
 }
 
+.res-excelente {
+  color: #3fe0b0;
+}
+
+.res-muito-ruim {
+  color: #ff5c5c;
+}
+
 .jewel-damage dt {
   white-space: nowrap;
 }

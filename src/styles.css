@@ -4223,6 +4223,42 @@ a.hd-card:active {
   animation-delay: 0.15s;
 }
 
+/* corpo do orc na lateral esquerda, saindo da base do card */
+.hd-card.orc {
+  position: relative;
+  overflow: hidden;
+  padding-left: 0;
+}
+.orc-body {
+  position: absolute;
+  left: 2px;
+  bottom: -2px;
+  width: 112px;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+.hd-card.orc .bz-main {
+  padding-left: 118px;
+}
+.hd-card.orc .hd-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+}
+.hd-card.orc .hd-who strong {
+  white-space: normal;
+}
+@media (min-width: 640px) {
+  .hd-card.orc .bz-main {
+    padding-left: 150px;
+  }
+  .orc-body {
+    width: 140px;
+  }
+}
+
 .hd-who .bz-icon {
   color: var(--realm-color);
   overflow: visible;
@@ -5678,4 +5714,10 @@ a.hd-card.bz:hover {
 
 .wc-note.wc-since {
   margin: -4px 0 12px;
+}
+.hd-card.orc .hd-who span,
+.hd-card.orc .hd-at {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }

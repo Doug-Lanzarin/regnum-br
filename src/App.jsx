@@ -1164,12 +1164,12 @@ function OrcCard({ now }) {
   const calls = orcNextCalls(now, 3)
   return (
     <div className={`hd-card bz orc ${s.phase !== 'aguardando' ? 'on' : ''}`} style={{ '--realm-color': ph.color }} title={formatUtc(s.target)}>
+      <img className="orc-body" src="./orc.webp" alt="" width="388" height="400" />
       <div className="bz-main">
         <span className="hd-kicker">
           {t('Quest de Natal')} <span className="bz-pill">{t(ph.pill)}</span>
         </span>
         <div className="hd-who">
-          <img src="./orc.webp" alt="" width="34" height="34" />
           <div>
             <strong>{t('Funcionário da ExpressOrc')}</strong>
             <span>{ph.line(s)}</span>

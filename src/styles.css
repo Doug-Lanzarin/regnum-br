@@ -4216,6 +4216,13 @@ a.hd-card:active {
   }
 }
 
+/* Quest de Natal (orc): sempre na linha inteira */
+.hd-card.bz.orc,
+.hd-duo .hd-card.orc {
+  grid-column: 1 / -1;
+  animation-delay: 0.15s;
+}
+
 .hd-who .bz-icon {
   color: var(--realm-color);
   overflow: visible;

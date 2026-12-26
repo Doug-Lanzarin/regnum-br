@@ -821,5 +821,17 @@ export default {
   "Flechas": "Flechas",
   "Flechas de Thorkul de Aço Tratado (Alta)": "Flechas de Thorkul de Acero Tratado (Alta)",
   "Ritual shard de Aço Tratado (Alta)": "Ritual shard de Acero Tratado (Alta)",
-  "Garra da morte de Evendim de Aço Tratado (Master)": "Garra de la muerte de Evendim de Acero Tratado (Maestro)"
+  "Garra da morte de Evendim de Aço Tratado (Master)": "Garra de la muerte de Evendim de Acero Tratado (Maestro)",
+  "Quest de Natal": "Misión de Navidad",
+  "Funcionário da ExpressOrc": "Empleado de ExpressOrc",
+  "Saindo da paliçada": "Saliendo de la empalizada",
+  "A caminho": "En camino",
+  "Aguardando": "Esperando",
+  "sai da paliçada às {h}": "sale de la empalizada a las {h}",
+  "chega ao destino às {h}": "llega al destino a las {h}",
+  "próximo chamado às {h}": "próxima llamada a las {h}",
+  "para sair": "para salir",
+  "para chegar": "para llegar",
+  "para o próximo chamado": "para la próxima llamada",
+  "Chamados": "Llamadas"
 }

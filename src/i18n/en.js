@@ -821,5 +821,17 @@ export default {
   "Flechas": "Arrows",
   "Flechas de Thorkul de Aço Tratado (Alta)": "Treated Steel Thorkul Arrows (High)",
   "Ritual shard de Aço Tratado (Alta)": "Treated Steel Ritual shard (High)",
-  "Garra da morte de Evendim de Aço Tratado (Master)": "Treated Steel Evendim Death Claw (Master)"
+  "Garra da morte de Evendim de Aço Tratado (Master)": "Treated Steel Evendim Death Claw (Master)",
+  "Quest de Natal": "Christmas quest",
+  "Funcionário da ExpressOrc": "ExpressOrc Employee",
+  "Saindo da paliçada": "Leaving the palisade",
+  "A caminho": "On the way",
+  "Aguardando": "Waiting",
+  "sai da paliçada às {h}": "leaves the palisade at {h}",
+  "chega ao destino às {h}": "arrives at {h}",
+  "próximo chamado às {h}": "next call at {h}",
+  "para sair": "to leave",
+  "para chegar": "to arrive",
+  "para o próximo chamado": "to the next call",
+  "Chamados": "Calls"
 }

@@ -34,6 +34,7 @@ import { CRAFTING_GROUPS, formatCraftTime, formatGameTime } from './crafting.js'
 import { nextXymeraldReset } from './xymerald.js'
 import { LOCAL_TZ, tzAbbr, formatUtc } from './timezone.js'
 import { bzStatus, bzWeek, bzWindowsOfDay } from './battlezone.js'
+import { orcStatus, orcNextCalls } from './orc.js'
 import { t, tb, LOCALE, hourText } from './i18n.js'
 import LangSwitch from './LangSwitch.jsx'
 
@@ -1150,6 +1151,47 @@ function BzCard({ now }) {
   )
 }
 
+/** Quest de Natal: o orc da ExpressOrc (chamado → sai da paliçada em 5 min → chega em mais 8 min; a cada 47 min) */
+const ORC_PHASE = {
+  saindo: { pill: 'Saindo da paliçada', color: '#f2b84b', line: (s) => t('sai da paliçada às {h}', { h: hourLabel(s.leaveAt) }), at: 'para sair' },
+  caminho: { pill: 'A caminho', color: '#6fd67f', line: (s) => t('chega ao destino às {h}', { h: hourLabel(s.arriveAt) }), at: 'para chegar' },
+  aguardando: { pill: 'Aguardando', color: '#e05a4f', line: (s) => t('próximo chamado às {h}', { h: hourLabel(s.nextCall) }), at: 'para o próximo chamado' },
+}
+
+function OrcCard({ now }) {
+  const s = orcStatus(now)
+  const ph = ORC_PHASE[s.phase]
+  const calls = orcNextCalls(now, 3)
+  return (
+    <div className={`hd-card bz orc ${s.phase !== 'aguardando' ? 'on' : ''}`} style={{ '--realm-color': ph.color }} title={formatUtc(s.target)}>
+      <div className="bz-main">
+        <span className="hd-kicker">
+          {t('Quest de Natal')} <span className="bz-pill">{t(ph.pill)}</span>
+        </span>
+        <div className="hd-who">
+          <img src="./orc.webp" alt="" width="34" height="34" />
+          <div>
+            <strong>{t('Funcionário da ExpressOrc')}</strong>
+            <span>{ph.line(s)}</span>
+          </div>
+        </div>
+        <RollingText text={formatDuration(s.target - now)} className="hd-time" />
+        <span className="hd-at">{t(ph.at)} · {tzAbbr(s.target)}</span>
+      </div>
+      <div className="bz-today">
+        <span className="bz-today-label">{t('Chamados')}</span>
+        <ul>
+          {calls.map((c) => (
+            <li key={c} className={c === s.callAt ? 'live' : c === calls.find((x) => x > now) ? 'next' : ''}>
+              {hourLabel(c)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 const BZ_ZONES = [
   { id: 'local', label: 'Seu fuso', tz: LOCAL_TZ },
   { id: 'utc', label: 'UTC (jogo)', tz: 'UTC' },
@@ -1287,6 +1329,7 @@ function HomeTimers({ first, now }) {
         </span>
       </div>
       <BzCard now={now} />
+      <OrcCard now={now} />
     </div>
   )
 }

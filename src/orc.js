@@ -1,11 +1,12 @@
 // Quest de Natal: acompanhar o Funcionário da ExpressOrc.
-// Ciclo de 47 min entre um chamado e o próximo. Depois do chamado ele leva 5 min para sair
-// da paliçada e mais 8 min para chegar ao destino (13 min no total).
+// Depois do chamado ele leva 5 min para sair da paliçada e mais 8 min para chegar ao destino
+// (13 min de percurso). Ao chegar, o orc renasce 47 min depois: um chamado a cada 60 min.
 
 const MIN = 60_000
-export const ORC_CYCLE = 47 * MIN
 export const ORC_LEAVE = 5 * MIN
 export const ORC_TRAVEL = 8 * MIN
+export const ORC_RESPAWN = 47 * MIN
+export const ORC_CYCLE = ORC_LEAVE + ORC_TRAVEL + ORC_RESPAWN
 
 // Horário de referência de um chamado (UTC), informado no jogo em 26/12 (o "Começa em" passou de 30 para 29 min às 02:55:37 UTC).
 export const ORC_ANCHOR = Date.parse('2026-12-26T03:25:37Z')

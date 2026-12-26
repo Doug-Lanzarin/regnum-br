@@ -1153,9 +1153,9 @@ function BzCard({ now }) {
 
 /** Quest de Natal: o orc da ExpressOrc (chamado → sai da paliçada em 5 min → chega em mais 8 min; a cada 47 min) */
 const ORC_PHASE = {
-  saindo: { pill: 'Saindo da paliçada', color: '#f2b84b', line: (s) => t('sai da paliçada às {h}', { h: hourLabel(s.leaveAt) }), at: 'para sair' },
-  caminho: { pill: 'A caminho', color: '#6fd67f', line: (s) => t('chega ao destino às {h}', { h: hourLabel(s.arriveAt) }), at: 'para chegar' },
-  aguardando: { pill: 'Aguardando', color: '#e05a4f', line: (s) => t('próximo chamado às {h}', { h: hourLabel(s.nextCall) }), at: 'para o próximo chamado' },
+  saindo: { pill: 'Saindo da paliçada', color: '#f2b84b', line: 'sai da paliçada às {h}', short: 'sai às {h}', key: 'leaveAt', at: 'para sair' },
+  caminho: { pill: 'A caminho', color: '#6fd67f', line: 'chega ao destino às {h}', short: 'chega às {h}', key: 'arriveAt', at: 'para chegar' },
+  aguardando: { pill: 'Aguardando', color: '#e05a4f', line: 'próximo chamado às {h}', short: 'chamado às {h}', key: 'nextCall', at: 'para o próximo chamado', atShort: 'para o chamado' },
 }
 
 function OrcCard({ now }) {
@@ -1167,16 +1167,23 @@ function OrcCard({ now }) {
       <img className="orc-body" src="./orc.webp" alt="" width="388" height="400" />
       <div className="bz-main">
         <span className="hd-kicker">
-          {t('Quest de Natal')} <span className="bz-pill">{t(ph.pill)}</span>
+          {t('Quest de Natal')} <span className="bz-pill orc-l">{t(ph.pill)}</span>
         </span>
         <div className="hd-who">
           <div>
-            <strong>{t('Funcionário da ExpressOrc')}</strong>
-            <span>{ph.line(s)}</span>
+            <strong>
+              <span className="orc-l">{t('Funcionário da ExpressOrc')}</span>
+              <span className="orc-s">ExpressOrc</span>
+            </strong>
+            <span className="orc-l">{t(ph.line, { h: hourLabel(s[ph.key]) })}</span>
+            <span className="orc-s">{t(ph.short, { h: hourLabel(s[ph.key]) })}</span>
           </div>
         </div>
         <RollingText text={formatDuration(s.target - now)} className="hd-time" />
-        <span className="hd-at">{t(ph.at)} · {tzAbbr(s.target)}</span>
+        <span className="hd-at">
+          <span className="orc-l">{t(ph.at)} · {tzAbbr(s.target)}</span>
+          <span className="orc-s">{t(ph.atShort ?? ph.at)}</span>
+        </span>
       </div>
       <div className="bz-today">
         <span className="bz-today-label">{t('Chamados')}</span>

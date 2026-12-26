@@ -833,5 +833,9 @@ export default {
   "para sair": "para salir",
   "para chegar": "para llegar",
   "para o próximo chamado": "para la próxima llamada",
-  "Chamados": "Llamadas"
+  "Chamados": "Llamadas",
+  "sai às {h}": "sale a las {h}",
+  "chega às {h}": "llega a las {h}",
+  "chamado às {h}": "llamada a las {h}",
+  "para o chamado": "para la llamada"
 }

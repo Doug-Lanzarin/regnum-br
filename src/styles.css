@@ -4233,22 +4233,19 @@ a.hd-card:active {
   position: absolute;
   left: 2px;
   bottom: -2px;
-  width: 112px;
+  width: 104px;
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
 }
 .hd-card.orc .bz-main {
-  padding-left: 118px;
+  padding-left: 108px;
 }
 .hd-card.orc .hd-kicker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 0;
-}
-.hd-card.orc .hd-who strong {
-  white-space: normal;
 }
 @media (min-width: 640px) {
   .hd-card.orc .bz-main {
@@ -5715,9 +5712,32 @@ a.hd-card.bz:hover {
 .wc-note.wc-since {
   margin: -4px 0 12px;
 }
-.hd-card.orc .hd-who span,
-.hd-card.orc .hd-at {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
+/* celular: textos curtos para o card ficar da altura dos outros */
+.hd-card.orc .orc-l {
+  display: none;
+}
+.hd-card.orc .hd-who strong {
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  .hd-card.orc .orc-l {
+    display: inline;
+  }
+  .hd-card.orc .bz-pill.orc-l {
+    display: inline-block;
+  }
+  .hd-card.orc .orc-s {
+    display: none;
+  }
+}
+.hd-card.orc .hd-who {
+  min-height: 34px;
+}
+.hd-card.orc .hd-kicker {
+  min-height: 15px;
+}
+.hd-card.orc .hd-who strong span {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
 }

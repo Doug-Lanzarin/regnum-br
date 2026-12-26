@@ -7,8 +7,8 @@ export const ORC_CYCLE = 47 * MIN
 export const ORC_LEAVE = 5 * MIN
 export const ORC_TRAVEL = 8 * MIN
 
-// Horário de referência de um chamado (UTC). Ajustar com um horário real visto no jogo.
-export const ORC_ANCHOR = Date.parse('2026-12-26T00:00:00Z')
+// Horário de referência de um chamado (UTC), informado no jogo em 26/12 (faltavam 40 min às 02:44 UTC).
+export const ORC_ANCHOR = Date.parse('2026-12-26T03:24:00Z')
 
 /** Chamado em andamento (ou o último) e o que ele está fazendo agora */
 export function orcStatus(now, anchor = ORC_ANCHOR) {
